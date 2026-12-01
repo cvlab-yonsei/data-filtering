@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+
+# large local artefacts (not versioned)
+cache/
+work/
+datasets/
+weights/**/*.pt
+*.progress.json
+
+# 68 MB list of the full web-image pool (distributed separately, see README)
+data/cc3m/pool_2190462.json

@@ -1,0 +1,29 @@
+{
+    "seed": 17,
+    "ssl_mocov2": {
+        "batch": 256, "crop": 224, "draws": 30000000, "local_crops": 4, "local_size": 96,
+        "lr": 0.06, "momentum": 0.9, "weight_decay": 0.0005, "warmup_steps": 1000,
+        "moco_dim": 128, "moco_hidden": 512, "moco_queue": 16384, "moco_ema": 0.99, "temperature": 0.2,
+        "split_bn": 8
+    },
+    "ssl_mocov3": {
+        "batch": 256, "crop": 224, "draws": 30000000, "blr": 0.00015, "weight_decay": 0.1,
+        "tau": 0.2, "warmup_frac": 0.1, "momentum_start": 0.99
+    },
+    "finetune": {
+        "batch": 64, "crop": 224, "momentum": 0.9, "weight_decay": 0.0001, "label_smoothing": 0.1,
+        "scale_max": 1.0, "eval_points": 60, "epoch_steps": 6840, "epochs_min": 30, "epochs_max": 200,
+        "resnet": {"lr": 0.01, "scale_min": 0.08},
+        "resnet_scratch": {"lr": 0.1, "scale_min": 0.25},
+        "vit": {"lr": 0.0001, "scale_min": 0.08, "layer_decay": 0.65, "weight_decay": 0.05, "warmup_epochs": 3},
+        "vit_scratch": {"lr": 0.0002, "scale_min": 0.7, "layer_decay": 1.0, "weight_decay": 0.05, "warmup_epochs": 3}
+    },
+    "selftrain": {
+        "epochs": 30, "pseudo_total": 58400, "mixup": 0.2, "ema": 0.999, "soft_labels": true, "scale": [0.08, 1.0]
+    },
+    "filter": {
+        "size": 73937, "selftrain_pool_size": 141726, "relevance_topk": 10, "rcb_candidate_factor": 3,
+        "quality": {"min_side": 160, "max_aspect": 2.5, "colour_percentile": 5, "flat_percentile": 95}
+    },
+    "selection_rule": {"class_coverage_min": 0.5, "relevance_lift_min": 0.15}
+}
