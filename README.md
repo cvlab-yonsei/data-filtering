@@ -30,9 +30,18 @@ python finetune.py --target food101 --init random --out work/finetune/resnet18/f
 python eval.py --target food101 --out results/food101_scratch.json finetune=work/finetune/resnet18/food101/L1_40/scratch.pt
 ```
 
+### SSL on all web images
+Pretrain on the whole pool (MoCo-v2, multi-crop, 30M image draws), then fine-tune and evaluate.
+```bash
+python train_ssl.py --images data/web/pool.json --out weights/ssl/resnet18/all_web.pt
+python finetune.py --target food101 --init weights/ssl/resnet18/all_web.pt --out work/finetune/resnet18/food101/L1_40/all_web.pt
+python eval.py --target food101 --out results/food101_all_web.json finetune=work/finetune/resnet18/food101/L1_40/all_web.pt
+```
+
 ## Results
-Test top-1 (%), ResNet-18, up to 40 labelled images per class, multiscale evaluation, seed 17.
+Test top-1 (%), ResNet-18, up to 40 labelled images per class, fine-tuning only, multiscale evaluation, seed 17.
 
 | Method | Food-101 | Pets | CUB-200 | Flowers-102 | Caltech-256 |
 |---|---|---|---|---|---|
 | Scratch | 24.61 | 39.06 | 50.71 | 48.77 | 39.86 |
+| SSL on all web images (2.19M) | 51.79 | 71.46 | 65.31 | 84.21 | 60.39 |
