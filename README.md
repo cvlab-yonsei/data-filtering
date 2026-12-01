@@ -38,6 +38,13 @@ python finetune.py --target food101 --init weights/ssl/resnet18/all_web.pt --out
 python eval.py --target food101 --out results/food101_all_web.json finetune=work/finetune/resnet18/food101/L1_40/all_web.pt
 ```
 
+### SSL on random web images
+The same number of images as a filter selects (73,937), drawn uniformly from the pool by `build_pool.py`.
+```bash
+python train_ssl.py --images data/web/random_73937.json --out weights/ssl/resnet18/random_web.pt
+python finetune.py --target food101 --init weights/ssl/resnet18/random_web.pt --out work/finetune/resnet18/food101/L1_40/random_web.pt
+```
+
 ### Class-balanced filtering (CBF)
 Score every web image with a classifier trained on the user's labelled images, then keep, per predicted class, the most
 confident images that pass a quality rule (73,937 images for SSL, 141,726 for self-training).
@@ -54,4 +61,5 @@ Test top-1 (%), ResNet-18, up to 40 labelled images per class, fine-tuning only,
 |---|---|---|---|---|---|
 | Scratch | 24.61 | 39.06 | 50.71 | 48.77 | 39.86 |
 | SSL on all web images (2.19M) | 51.79 | 71.46 | 65.31 | 84.21 | 60.39 |
+| SSL on random web images (74K) | 51.41 | 72.14 | 66.62 | 83.62 | 60.74 |
 | SSL on CBF-filtered images (74K) | 53.05 | 74.16 | 66.72 | 86.32 | 64.18 |
