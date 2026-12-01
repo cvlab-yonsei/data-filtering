@@ -1,12 +1,12 @@
 {
-    "cc3m_root": "/dataset/CC3M",
+    "web_root": "/dataset/CC3M",
     "hf_root": "/dataset/classification/hf",
     "cub_root": "/dataset/classification/cub/CUB_200_2011",
     "caltech256_root": "./datasets/caltech256",
     "eurosat_root": "./datasets/EuroSAT_RGB",
     "data_dir": "./data",
     "cache_dir": "./cache",
-    "ssl_cache_dir": "./cache/cc3m_ssl",
+    "ssl_cache_dir": "./cache/web_pixels",
     "work_dir": "./work",
     "weights_dir": "./weights"
 }
