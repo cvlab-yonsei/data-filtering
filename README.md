@@ -21,20 +21,27 @@ python build_pool.py --root /dataset/CC3M --pattern "images/*.jpg" --protect foo
 python score_pool.py --features food101
 python build_filter.py food101
 
-# 3. pretraining, fine-tuning, evaluation
+# 3. pretraining, fine-tuning, self-training, evaluation
 python train_ssl.py --images data/food101/selection/RCB_73937.json --out weights/food101_RCB.pt
 python finetune.py --target food101 --init weights/food101_RCB.pt --out work/food101_RCB.pt
-python eval.py --target food101 --out results/food101_RCB.json finetune=work/food101_RCB.pt
+python selftrain.py --target food101 --teacher work/food101_RCB.pt --encoder weights/food101_RCB.pt \
+    --pool data/food101/selection/RCB_141726.json --out work/food101_RCB_st.pt
+python eval.py --target food101 --out results/food101_RCB.json --pick finetune=work/food101_RCB.pt selftrain=work/food101_RCB_st.pt
 ```
 
+The scorer of a dataset is the same chain run on random web images (`data/web/random_73937.json` for SSL,
+`data/web/random_141726.json` for self-training); the relevance encoder is SSL on random web images with
+`--local-crops 0`.
+
 ## Results
-Test top-1 (%), ResNet-18, up to 40 labelled images per class.
+Test top-1 (%), ResNet-18, up to 40 labelled images per class. Each entry is the fine-tuned or the self-trained model,
+whichever has the higher development accuracy.
 
 | Pretraining data | Food-101 | Pets | CUB-200 | Flowers-102 | Caltech-256 |
 |---|---|---|---|---|---|
-| None (scratch) | 24.61 | 39.06 | 50.71 | 48.77 | 39.86 |
-| All web images (2.19M) | 51.79 | 71.46 | 65.31 | 84.21 | 60.39 |
-| Random web images (74K) | 51.41 | 72.14 | 66.62 | 83.62 | 60.74 |
-| CBF (74K) | 53.05 | 74.16 | 66.72 | 86.32 | 64.18 |
-| RCB (74K) | 56.86 | 74.52 | 68.12 | 87.90 | 59.12 |
-| **Ours** (chosen filter, 74K) | **56.86** | **74.52** | **68.12** | **87.90** | **64.18** |
+| None (scratch) | 27.40 | 39.06 | 50.97 | 48.77 | 42.36 |
+| All web images (2.19M) | 51.79 | 71.46 | 64.38 | 84.21 | 61.54 |
+| Random web images (74K) | 51.73 | 72.14 | 66.62 | 83.62 | 61.39 |
+| CBF (74K) | 54.42 | 74.27 | 66.72 | 86.32 | 65.04 |
+| RCB (74K) | 57.85 | 75.42 | 68.12 | 87.90 | 60.64 |
+| **Ours** (chosen filter, 74K) | **57.85** | **75.42** | **68.12** | **87.90** | **65.04** |

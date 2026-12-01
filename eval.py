@@ -3,7 +3,10 @@
 Views: centre 224, full 256 + horizontal flip, and multiscale (full 256 + flip, centre 224 + flip, 288 + flip; softmax
 averaged). The reported number is multiscale top-1 (%).
 
-usage: python eval.py --target food101 --out results/test/resnet18/food101/L1_40/scratch.json finetune=work/finetune/.../scratch.pt
+With --pick, the model reported is the one with the higher development accuracy (final_dev_top1 in the .json record
+next to each checkpoint; ties go to the first), e.g. the fine-tuned vs the self-trained model.
+
+usage: python eval.py --target food101 --out results/food101_RCB.json --pick finetune=work/food101_RCB.pt selftrain=work/food101_RCB_st.pt
 """
 from __future__ import annotations
 
@@ -38,6 +41,7 @@ def evaluate(target: str, ckpt: str) -> dict:
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--target", required=True); ap.add_argument("--out", required=True)
+    ap.add_argument("--pick", action="store_true", help="report the checkpoint with the higher development accuracy")
     ap.add_argument("ckpts", nargs="+", help="name=checkpoint.pt"); a = ap.parse_args()
     out = {}
     for arg in a.ckpts:
@@ -46,7 +50,11 @@ def main():
         if rec.exists():
             out[name]["final_dev_top1"] = json.loads(rec.read_text())["final_dev_top1"]
         print(name, out[name]["multiscale"], flush=True)
-    record(Path(a.out), {"target": a.target, "results": out})
+    payload = {"target": a.target, "results": out}
+    if a.pick:
+        best = max(out, key=lambda k: out[k].get("final_dev_top1", -1))
+        payload["selected"] = {"name": best, "multiscale": out[best]["multiscale"]}
+    record(Path(a.out), payload)
 
 
 if __name__ == "__main__":
