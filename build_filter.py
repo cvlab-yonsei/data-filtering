@@ -1,8 +1,10 @@
-"""Select web images for one user dataset with the class-balanced filter (CBF).
+"""Select web images for one user dataset with both filters: class-balanced (CBF) and relevance-first class-balanced
+(RCB).
 
-Reads the scored pool (score_pool.py) and the dataset's labelled images (for the quality thresholds), and writes
-data/<dataset>/selection/CBF_<n>.json for the SSL subset (73,937 images) and the self-training pool (141,726 images),
-plus selection.json (per-class counts).
+Reads the scored pool (score_pool.py), the dataset's labelled images (quality thresholds, relevance) and the relevance
+encoder, and writes data/<dataset>/selection/{CBF,RCB}_<n>.json for the SSL subset (73,937 images) and the
+self-training pool (141,726 images), plus selection.json (per-class counts and relevance). RCB needs the relevance
+features (score_pool.py --features); without them only CBF is built.
 
 usage: python build_filter.py food101
 """
@@ -13,10 +15,13 @@ import glob
 from pathlib import Path
 
 import numpy as np
+import torch
 
 from data_loader.target import DATA_DIR, image, load_split, meta
+from data_loader.transforms import normalise
 from data_loader.web import pool_names, quality_stats
-from filtering.filters import class_balanced, quality_mask
+from filtering.filters import class_balanced, quality_mask, relevance, relevance_first
+from models.resnet import feature_encoder
 from utils.common import PATHS, RECIPE, array_hash, write_json
 
 
@@ -28,24 +33,46 @@ def load_scores(target: str):
     stats = np.concatenate([p["stats"] for p in parts])
     arg = np.concatenate([p[f"{target}__argmax"] for p in parts]).astype(np.int64)
     conf = np.concatenate([p[f"{target}__conf"] for p in parts]).astype(np.float32)
-    return stats, arg, conf
+    feat_file = Path(PATHS["work_dir"]) / "scores/pool_features.npy"
+    if not feat_file.exists():
+        if "features" not in parts[0]:
+            return stats, arg, conf, None
+        np.save(feat_file, np.concatenate([p["features"] for p in parts]))
+    return stats, arg, conf, np.load(feat_file, mmap_mode="r")
+
+
+@torch.no_grad()
+def user_features(target: str, rows) -> torch.Tensor:
+    """Relevance-encoder features of the user's labelled images (centre 224 of the cached 256 image)."""
+    enc = feature_encoder(torch.load(Path(PATHS["weights_dir"]) / "relevance_encoder_resnet18.pt", map_location="cpu")["backbone"]).cuda().eval()
+    return torch.cat([torch.nn.functional.normalize(enc(normalise(torch.from_numpy(np.stack(
+        [np.ascontiguousarray(image(target, r)[16:240, 16:240]) for r in rows[i:i + 256]])).cuda(), channels_last=False)), dim=1)
+        for i in range(0, len(rows), 256)])
 
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("target"); ap.add_argument("--out", default="", help="default data/<target>/selection")
     a = ap.parse_args(); t = a.target; cfg = RECIPE["filter"]; C = meta(t)["classes"]
-    stats, arg, conf = load_scores(t); names = pool_names(); assert len(names) == len(arg)
+    stats, arg, conf, feats = load_scores(t); names = pool_names(); assert len(names) == len(arg)
     rows, _ = load_split(t, 40)
     ref = np.array([quality_stats(np.ascontiguousarray(image(t, r)[16:240, 16:240])) for r in rows])
     quality = quality_mask(stats, ref, cfg["quality"])
+    rel = relevance(feats, user_features(t, rows), cfg["relevance_topk"]) if feats is not None else None
     out = Path(a.out) if a.out else DATA_DIR / t / "selection"
     summary = {"target": t, "classes": C, "quality_pass_share": float(quality.mean())}
+    if rel is not None:
+        summary["relevance_pool_median"] = float(np.median(rel))
     for size in (cfg["size"], cfg["selftrain_pool_size"]):
-        sel = class_balanced(arg, conf, quality, C, size)
-        write_json(out / f"CBF_{size}.json", {"target": t, "filter": "CBF", "images": int(len(sel)),
-                                               "relative_path": [names[i] for i in sel], "pool_index_sha256": array_hash(sel)})
-        counts = np.bincount(arg[sel], minlength=C)
-        summary[f"CBF_{size}"] = {"per_class_min_max": [int(counts.min()), int(counts.max())]}
+        filters = [("CBF", class_balanced(arg, conf, quality, C, size))]
+        if rel is not None:
+            filters.append(("RCB", relevance_first(rel, arg, conf, quality, C, size, cfg["rcb_candidate_factor"])))
+        for kind, sel in filters:
+            write_json(out / f"{kind}_{size}.json", {"target": t, "filter": kind, "images": int(len(sel)),
+                                                     "relative_path": [names[i] for i in sel], "pool_index_sha256": array_hash(sel)})
+            counts = np.bincount(arg[sel], minlength=C)
+            summary[f"{kind}_{size}"] = {"per_class_min_max": [int(counts.min()), int(counts.max())]}
+            if rel is not None:
+                summary[f"{kind}_{size}"]["relevance_median"] = float(np.median(rel[sel]))
     write_json(out / "selection.json", summary); print(summary)
 
 

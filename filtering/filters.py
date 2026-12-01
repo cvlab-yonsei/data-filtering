@@ -1,12 +1,15 @@
-"""Quality rule and the class-balanced filter (CBF).
+"""Quality rule, relevance score, and the two filters: class-balanced (CBF) and relevance-first class-balanced (RCB).
 
 Inputs, per web image of the pool (in pool order):
   arg, conf   predicted class and max softmax of the user-data scorer   (score_pool.py)
   stats       [min side, aspect, colour count, flat share]              (score_pool.py)
+  rel         relevance: mean of the top-k cosine similarities to the user's labelled images in the relevance
+              encoder's feature space                                    (relevance())
 """
 from __future__ import annotations
 
 import numpy as np
+import torch
 
 
 def quality_mask(stats: np.ndarray, ref_stats: np.ndarray, q: dict) -> np.ndarray:
@@ -14,6 +17,16 @@ def quality_mask(stats: np.ndarray, ref_stats: np.ndarray, q: dict) -> np.ndarra
     return ((stats[:, 0] >= q["min_side"]) & (stats[:, 1] <= q["max_aspect"])
             & (stats[:, 2] >= np.percentile(ref_stats[:, 0], q["colour_percentile"]))
             & (stats[:, 3] <= np.percentile(ref_stats[:, 1], q["flat_percentile"])))
+
+
+@torch.no_grad()
+def relevance(pool_features: np.ndarray, user_features: torch.Tensor, topk: int = 10, chunk: int = 20_000) -> np.ndarray:
+    """Mean of the top-k cosine similarities between each web image and the user's labelled images (L2-normalised)."""
+    rel = np.empty(pool_features.shape[0], np.float32); k = min(topk, user_features.shape[0])
+    for s in range(0, pool_features.shape[0], chunk):
+        sim = torch.from_numpy(np.asarray(pool_features[s:s + chunk])).to(user_features.device) @ user_features.T
+        rel[s:s + chunk] = sim.topk(k, dim=1).values.mean(1).cpu().numpy()
+    return rel
 
 
 def quotas(size: int, n_classes: int) -> np.ndarray:
@@ -31,4 +44,17 @@ def class_balanced(arg, conf, quality, n_classes: int, size: int) -> np.ndarray:
     if len(rows) < size:
         free = np.flatnonzero(quality); free = free[~np.isin(free, rows)]
         rows = np.concatenate([rows, free[np.argsort(-conf[free], kind="stable")][: size - len(rows)]])
+    return np.sort(rows[:size])
+
+
+def relevance_first(rel, arg, conf, quality, n_classes: int, size: int, factor: int = 3) -> np.ndarray:
+    """RCB: candidates = the top factor x size quality-passing images by relevance; inside them the CBF class balance
+    (no fill from outside the candidates); the remainder is filled by relevance among the candidates."""
+    ranked = np.flatnonzero(quality); ranked = ranked[np.argsort(-rel[ranked], kind="stable")]
+    cand = ranked[: factor * size]; q = quotas(size, n_classes); rows = []
+    for c in range(n_classes):
+        cc = cand[arg[cand] == c]; rows += cc[np.argsort(-conf[cc], kind="stable")][: q[c]].tolist()
+    rows = np.array(sorted(set(rows)), np.int64)
+    if len(rows) < size:
+        rest = cand[~np.isin(cand, rows)]; rows = np.concatenate([rows, rest[: size - len(rows)]])
     return np.sort(rows[:size])

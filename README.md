@@ -54,6 +54,16 @@ python build_filter.py food101                       # data/food101/selection/CB
 python train_ssl.py --images data/food101/selection/CBF_73937.json --out weights/ssl/resnet18/food101_CBF.pt
 ```
 
+### Relevance-first class-balanced filtering (RCB)
+Keep only the web images most similar to the user's labelled images (top 3x by relevance), then apply the same class
+balance. Relevance is the mean of the top-10 cosine similarities to the user's images, in the feature space of a relevance
+encoder (SSL on random web images, two views).
+```bash
+python train_ssl.py --images data/web/random_73937.json --local-crops 0 --out weights/relevance_encoder_resnet18.pt
+for k in 0 1 2 3 4 5 6 7; do CUDA_VISIBLE_DEVICES=$k python score_pool.py --shard $k --shards 8 --features food101 & done; wait
+python build_filter.py food101                       # data/food101/selection/{CBF,RCB}_{73937,141726}.json
+```
+
 ## Results
 Test top-1 (%), ResNet-18, up to 40 labelled images per class, fine-tuning only, multiscale evaluation, seed 17.
 
