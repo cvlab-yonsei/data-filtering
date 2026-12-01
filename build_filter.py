@@ -3,8 +3,9 @@
 
 Reads the scored pool (score_pool.py), the dataset's labelled images (quality thresholds, relevance) and the relevance
 encoder, and writes data/<dataset>/selection/{CBF,RCB}_<n>.json for the SSL subset (73,937 images) and the
-self-training pool (141,726 images), plus selection.json (per-class counts and relevance). RCB needs the relevance
-features (score_pool.py --features); without them only CBF is built.
+self-training pool (141,726 images), plus selection.json (per-class counts, relevance, and the filter chosen for the
+dataset by the training-free rule). RCB and the choice need the relevance features (score_pool.py --features); without
+them only CBF is built and CBF is used.
 
 usage: python build_filter.py food101
 """
@@ -20,7 +21,8 @@ import torch
 from data_loader.target import DATA_DIR, image, load_split, meta
 from data_loader.transforms import normalise
 from data_loader.web import pool_names, quality_stats
-from filtering.filters import class_balanced, quality_mask, relevance, relevance_first
+from filtering.filters import (choose_filter, class_balanced, quality_mask, relevance, relevance_first,
+                               selection_statistics)
 from models.resnet import feature_encoder
 from utils.common import PATHS, RECIPE, array_hash, write_json
 
@@ -52,7 +54,7 @@ def user_features(target: str, rows) -> torch.Tensor:
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("target"); ap.add_argument("--out", default="", help="default data/<target>/selection")
-    a = ap.parse_args(); t = a.target; cfg = RECIPE["filter"]; C = meta(t)["classes"]
+    a = ap.parse_args(); t = a.target; cfg, rule = RECIPE["filter"], RECIPE["selection_rule"]; C = meta(t)["classes"]
     stats, arg, conf, feats = load_scores(t); names = pool_names(); assert len(names) == len(arg)
     rows, _ = load_split(t, 40)
     ref = np.array([quality_stats(np.ascontiguousarray(image(t, r)[16:240, 16:240])) for r in rows])
@@ -62,6 +64,8 @@ def main():
     summary = {"target": t, "classes": C, "quality_pass_share": float(quality.mean())}
     if rel is not None:
         summary["relevance_pool_median"] = float(np.median(rel))
+        summary.update(selection_statistics(rel, arg, C, cfg["size"]))
+    summary["chosen_filter"] = choose_filter(summary, rule) if rel is not None else "CBF"
     for size in (cfg["size"], cfg["selftrain_pool_size"]):
         filters = [("CBF", class_balanced(arg, conf, quality, C, size))]
         if rel is not None:

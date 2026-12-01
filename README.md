@@ -64,6 +64,18 @@ for k in 0 1 2 3 4 5 6 7; do CUDA_VISIBLE_DEVICES=$k python score_pool.py --shar
 python build_filter.py food101                       # data/food101/selection/{CBF,RCB}_{73937,141726}.json
 ```
 
+### Choosing the filter for each dataset
+`build_filter.py` also chooses between the two filters without any training. Among the 73,937 web images most similar
+to the user's data, it measures how evenly they spread over the user's classes (class coverage) and how much more
+similar they are than the rest of the pool (relevance lift). RCB is used when coverage >= 0.5 and lift >= 0.15,
+otherwise CBF (the default). The choice is written to `data/<dataset>/selection/selection.json` (`chosen_filter`).
+
+| | Food-101 | Pets | CUB-200 | Flowers-102 | Caltech-256 |
+|---|---|---|---|---|---|
+| Class coverage | 0.674 | 0.808 | 0.630 | 0.593 | 0.309 |
+| Relevance lift | 0.251 | 0.235 | 0.246 | 0.304 | 0.104 |
+| Chosen filter | RCB | RCB | RCB | RCB | CBF |
+
 ## Results
 Test top-1 (%), ResNet-18, up to 40 labelled images per class, fine-tuning only, multiscale evaluation, seed 17.
 
@@ -73,3 +85,5 @@ Test top-1 (%), ResNet-18, up to 40 labelled images per class, fine-tuning only,
 | SSL on all web images (2.19M) | 51.79 | 71.46 | 65.31 | 84.21 | 60.39 |
 | SSL on random web images (74K) | 51.41 | 72.14 | 66.62 | 83.62 | 60.74 |
 | SSL on CBF-filtered images (74K) | 53.05 | 74.16 | 66.72 | 86.32 | 64.18 |
+| SSL on RCB-filtered images (74K) | 56.86 | 74.52 | 68.12 | 87.90 | 59.12 |
+| **Ours** (filter chosen per dataset, 74K) | **56.86** | **74.52** | **68.12** | **87.90** | **64.18** |

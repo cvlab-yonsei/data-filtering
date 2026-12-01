@@ -1,4 +1,5 @@
-"""Quality rule, relevance score, and the two filters: class-balanced (CBF) and relevance-first class-balanced (RCB).
+"""Quality rule, relevance score, the two filters (class-balanced CBF, relevance-first class-balanced RCB) and the
+training-free rule that chooses between them for each user dataset.
 
 Inputs, per web image of the pool (in pool order):
   arg, conf   predicted class and max softmax of the user-data scorer   (score_pool.py)
@@ -58,3 +59,20 @@ def relevance_first(rel, arg, conf, quality, n_classes: int, size: int, factor: 
     if len(rows) < size:
         rest = cand[~np.isin(cand, rows)]; rows = np.concatenate([rows, rest[: size - len(rows)]])
     return np.sort(rows[:size])
+
+
+def selection_statistics(rel, arg, n_classes: int, size: int) -> dict:
+    """Training-free statistics of the `size` web images most similar to the user's data:
+    class_coverage = exp(entropy of their predicted-class distribution) / classes  (1 = perfectly even);
+    relevance_lift = their median relevance - the pool's median relevance."""
+    top = np.argsort(-rel)[:size]
+    p = np.bincount(arg[top], minlength=n_classes).astype(float); p = p / p.sum(); p = p[p > 0]
+    return {"class_coverage": float(np.exp(-(p * np.log(p)).sum()) / n_classes),
+            "relevance_lift": float(np.median(rel[top]) - np.median(rel))}
+
+
+def choose_filter(stats: dict, rule: dict) -> str:
+    """RCB when the web images similar to the user's data are spread over the classes and clearly more similar than
+    the rest of the pool; otherwise the default, CBF."""
+    ok = stats["class_coverage"] >= rule["class_coverage_min"] and stats["relevance_lift"] >= rule["relevance_lift_min"]
+    return "RCB" if ok else "CBF"
