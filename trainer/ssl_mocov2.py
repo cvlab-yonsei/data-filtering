@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import copy
-import hashlib
 import json
 import math
 import time
@@ -16,7 +15,7 @@ from torch.utils.data import DataLoader
 import data_loader.web as web
 import models.resnet as resnet
 from data_loader.transforms import photometry
-from utils.common import canonical_state_digest, derive_seed, fh, record
+from utils.common import derive_seed, record
 
 
 def train(names: list[str], arch: str, e0: dict, out_file: Path, cfg: dict, seed: int = 17,
@@ -30,7 +29,6 @@ def train(names: list[str], arch: str, e0: dict, out_file: Path, cfg: dict, seed
     key = copy.deepcopy(query)
     for p in key.parameters():
         p.requires_grad_(False)
-    init_digest = canonical_state_digest(query.state_dict())
     opt = torch.optim.SGD(query.parameters(), lr=cfg["lr"], momentum=cfg["momentum"], weight_decay=cfg["weight_decay"])
     scaler = torch.amp.GradScaler("cuda")
     queue = F.normalize(torch.randn(cfg["moco_dim"], cfg["moco_queue"],
@@ -78,10 +76,8 @@ def train(names: list[str], arch: str, e0: dict, out_file: Path, cfg: dict, seed
     out_file.parent.mkdir(parents=True, exist_ok=True)
     torch.save({"backbone": backbone, "seed": seed, "draws": draws}, out_file)
     info = {"artifact": "SSL_MOCOV2", "arch": arch, "images": len(names), "draws": draws, "steps": total, "batch": batch,
-            "local_crops": nl, "init_state_digest": init_digest,
-            "final_backbone_digest": canonical_state_digest(backbone), "losses_finite": bool(np.isfinite(losses).all()),
+            "local_crops": nl, "losses_finite": bool(np.isfinite(losses).all()),
             "loss_first_last": [float(losses[0]), float(losses[-1])],
-            "loss_array_sha256": hashlib.sha256(losses.tobytes()).hexdigest(), "checkpoint": str(out_file),
-            "checkpoint_sha256": fh(out_file), "gpu_hours": round((time.perf_counter() - started) / 3600, 4)}
+            "checkpoint": str(out_file), "gpu_hours": round((time.perf_counter() - started) / 3600, 4)}
     record(out_file.with_suffix(".json"), info)
     return info

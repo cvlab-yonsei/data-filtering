@@ -19,7 +19,7 @@ from torch.utils.data import DataLoader
 from data_loader.target import EvalStream, TrainStream, load_split, meta
 from data_loader.transforms import normalise
 from models import classifier_from_backbone
-from utils.common import canonical_state_digest, derive_seed, record
+from utils.common import derive_seed, record
 
 
 @torch.no_grad()
@@ -38,7 +38,6 @@ def train(target: str, rung: int, backbone: dict, init_name: str, out_file: Path
     started = time.perf_counter(); torch.backends.cudnn.benchmark = True; device = torch.device("cuda")
     out_file.parent.mkdir(parents=True, exist_ok=True)
     model = classifier_from_backbone(backbone, meta(target)["classes"], seed).to(device).to(memory_format=torch.channels_last).train()
-    init_digest = canonical_state_digest(model.state_dict())
     rows, labels = load_split(target, rung); dev_rows, dev_labels = load_split(target, "development.json")
     batch = cfg["batch"]; eval_every = max(1, epochs // cfg["eval_points"])
     gen = torch.Generator().manual_seed(derive_seed(seed, "finetune_order"))
@@ -55,7 +54,7 @@ def train(target: str, rung: int, backbone: dict, init_name: str, out_file: Path
     for raw, y in loader:
         scale = 0.5 * (1.0 + math.cos(math.pi * step / max(total, 1)))
         for g in opt.param_groups:
-            g["lr"] = hp["lr"] * scale * g.get("lr_scale", 1.0)
+            g["lr"] = hp["lr"] * scale
         with torch.autocast("cuda", dtype=torch.float16):
             loss = criterion(model(normalise(raw.to(device, non_blocking=True))), y.to(device, non_blocking=True))
         opt.zero_grad(set_to_none=True); scaler.scale(loss).backward(); scaler.step(opt); scaler.update()
@@ -73,7 +72,7 @@ def train(target: str, rung: int, backbone: dict, init_name: str, out_file: Path
     torch.save({"model": state, "rung": rung, "seed": seed}, out_file)
     info = {"artifact": "FINETUNE", "target": target, "rung": rung, "train_images": len(rows), "epochs": epochs, "hp": hp,
             "final_dev_top1": curve[-1]["dev_top1"], "development_curve": curve, "init": init_name,
-            "init_state_digest": init_digest, "final_state_digest": canonical_state_digest(state), "checkpoint": str(out_file),
+            "checkpoint": str(out_file),
             "losses_finite": bool(np.isfinite(losses[:step]).all()), "gpu_hours": round((time.perf_counter() - started) / 3600, 5)}
     record(out_file.with_suffix(".json"), info)
     return info

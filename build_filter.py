@@ -24,7 +24,7 @@ from data_loader.web import pool_names, quality_stats
 from filtering.filters import (choose_filter, class_balanced, quality_mask, relevance, relevance_first,
                                selection_statistics)
 from models.resnet import feature_encoder
-from utils.common import PATHS, RECIPE, array_hash, write_json
+from utils.common import PATHS, RECIPE, write_json
 
 
 def load_scores(target: str):
@@ -72,7 +72,7 @@ def main():
             filters.append(("RCB", relevance_first(rel, arg, conf, quality, C, size, cfg["rcb_candidate_factor"])))
         for kind, sel in filters:
             write_json(out / f"{kind}_{size}.json", {"target": t, "filter": kind, "images": int(len(sel)),
-                                                     "relative_path": [names[i] for i in sel], "pool_index_sha256": array_hash(sel)})
+                                                     "relative_path": [names[i] for i in sel]})
             counts = np.bincount(arg[sel], minlength=C)
             summary[f"{kind}_{size}"] = {"per_class_min_max": [int(counts.min()), int(counts.max())]}
             if rel is not None:

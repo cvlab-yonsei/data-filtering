@@ -19,13 +19,11 @@ from torch.utils.data import DataLoader, Dataset
 
 import data_loader.web as web
 from data_loader.target import EvalStream, image, load_split, meta
-from data_loader.transforms import normalise, square_crop_box
+from data_loader.transforms import normalise, rrc_box, square_crop_box
 from models import classifier_from_backbone, classifier_from_state
 from models.resnet import random_init
 from trainer.finetune import evaluate
-from utils.common import canonical_state_digest, derive_seed, fh, record
-
-RATIO = (3 / 4, 4 / 3)
+from utils.common import derive_seed, record
 
 
 class Mixed(Dataset):
@@ -39,14 +37,7 @@ class Mixed(Dataset):
         return int(self.order.size)
 
     def _rrc(self, array, rng):
-        h, w = array.shape[:2]; area = h * w
-        for _ in range(10):
-            target = area * rng.uniform(*self.scale); r = math.exp(rng.uniform(math.log(RATIO[0]), math.log(RATIO[1])))
-            cw, ch = int(round(math.sqrt(target * r))), int(round(math.sqrt(target / r)))
-            if 0 < cw <= w and 0 < ch <= h:
-                t, l = int(rng.integers(0, h - ch + 1)), int(rng.integers(0, w - cw + 1)); break
-        else:
-            s = min(h, w); t, l, cw, ch = (h - s) // 2, (w - s) // 2, s, s
+        t, l, ch, cw = (int(v) for v in rrc_box(array.shape[1], array.shape[0], rng, self.scale))
         out = np.asarray(Image.fromarray(array).resize((self.res, self.res), Image.BICUBIC, box=(l, t, l + cw, t + ch)), dtype=np.uint8)
         return np.ascontiguousarray(out[:, ::-1] if rng.random() < 0.5 else out)
 
@@ -100,7 +91,7 @@ def train(target: str, rung: int, teacher_file: Path, encoder_file: Path, pool_n
     for x, y in loader:
         sc = 0.5 * (1 + math.cos(math.pi * step / total))
         for gr in opt.param_groups:
-            gr["lr"] = lr * sc * gr.get("lr_scale", 1.0)
+            gr["lr"] = lr * sc
         x = normalise(x.to(dev, non_blocking=True)); y = y.to(dev, non_blocking=True)
         if cfg["mixup"]:
             lam = float(mix_rng.beta(cfg["mixup"], cfg["mixup"])); perm = torch.randperm(x.shape[0], device=dev)
@@ -125,10 +116,10 @@ def train(target: str, rung: int, teacher_file: Path, encoder_file: Path, pool_n
         model = ema_model
     out_file.parent.mkdir(parents=True, exist_ok=True)
     torch.save({"model": {k_: v.cpu() for k_, v in model.state_dict().items()}}, out_file)
-    info = {"artifact": "SELFTRAIN", "target": target, "rung": rung, "teacher": str(teacher_file), "teacher_sha256": fh(teacher_file),
+    info = {"artifact": "SELFTRAIN", "target": target, "rung": rung, "teacher": str(teacher_file),
             "encoder": str(encoder_file), "pool_images": len(pool_names), "k_per_class": k, "pseudo_images": len(pnames),
             "classes_with_pseudo": int((per_class > 0).sum()), "lr": lr, "ema": ema, "mixup": cfg["mixup"], "epochs": cfg["epochs"],
-            "final_dev_top1": final, "curve": curve, "student_digest": canonical_state_digest(model.state_dict()),
+            "final_dev_top1": final, "curve": curve,
             "checkpoint": str(out_file), "gpu_hours": round((time.perf_counter() - t0) / 3600, 4)}
     record(out_file.with_suffix(".json"), info)
     return info

@@ -14,7 +14,7 @@ import torch
 from PIL import Image
 from torch.utils.data import Dataset
 
-from data_loader.transforms import LOCAL_SCALE, centre_view, rrc_box, square256
+from data_loader.transforms import LOCAL_SCALE, centre_view, rrc_box
 from utils.common import PATHS, derive_seed
 
 WEB_ROOT = Path(PATHS.get("web_root", "/dataset/web"))
@@ -99,15 +99,15 @@ class DrawStream(Dataset):
 class CentreView(Dataset):
     """Web images under the scoring view (short side 256, centre 224) -> (uint8 HWC, index)."""
 
-    def __init__(self, names, full256=False):
-        self.names, self.full256 = names, full256
+    def __init__(self, names):
+        self.names = names
 
     def __len__(self):
         return len(self.names)
 
     def __getitem__(self, i):
         a = decode(self.names[i])
-        return torch.from_numpy((square256(a) if self.full256 else centre_view(a)).copy()), i
+        return torch.from_numpy(centre_view(a).copy()), i
 
 
 def quality_stats(view: np.ndarray) -> tuple[int, float]:

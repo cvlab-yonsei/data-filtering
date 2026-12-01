@@ -1,4 +1,4 @@
-"""Seeds, digests, JSON records and configuration shared by every stage."""
+"""Seeds, JSON records and configuration shared by every stage."""
 from __future__ import annotations
 
 import hashlib
@@ -16,33 +16,6 @@ def derive_seed(*parts) -> int:
     """
     text = "|".join(str(part) for part in ("phase39", *parts))
     return int.from_bytes(hashlib.sha256(text.encode()).digest()[:4], "big") & 0x7FFFFFFF
-
-
-def canonical_state_digest(state) -> str:
-    """Digest over sorted (name, dtype, shape, bytes) of a state dict."""
-    digest = hashlib.sha256()
-    for name in sorted(state):
-        tensor = state[name]
-        digest.update(name.encode())
-        digest.update(str(tensor.dtype).encode())
-        digest.update(str(tuple(tensor.shape)).encode())
-        digest.update(tensor.detach().cpu().contiguous().numpy().tobytes())
-    return digest.hexdigest()
-
-
-def fh(path) -> str:
-    """SHA256 of a file."""
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 22), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def array_hash(values) -> str:
-    """Hash of a numpy array's dtype, shape and bytes."""
-    payload = f"{values.dtype}|{values.shape}|".encode() + values.tobytes()
-    return hashlib.sha256(payload).hexdigest()
 
 
 def write_json(path, payload: dict) -> None:
