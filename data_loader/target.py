@@ -108,7 +108,7 @@ def load_split(target: str, name: str):
 
 
 def epochs_for(n_labelled: int, recipe: dict) -> int:
-    """Fixed fine-tuning horizon: the step count of the 40/class Places run, clipped to [30, 200] epochs."""
+    """Fixed fine-tuning horizon: about 6,840 steps of 64 images (epoch_steps x batch / n_labelled), clipped to [30, 200] epochs."""
     ft = recipe["finetune"]
     return min(ft["epochs_max"], max(ft["epochs_min"], round(ft["epoch_steps"] * ft["batch"] / n_labelled)))
 
