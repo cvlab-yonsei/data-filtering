@@ -5,6 +5,8 @@ import torch
 from torch import nn
 from torchvision.models import resnet18, resnet34, resnet50
 
+from utils.common import derive_seed
+
 ARCHS = {"resnet18": resnet18, "resnet34": resnet34, "resnet50": resnet50}
 SPLIT_BN = 8   # MoCo's shuffling-BN stand-in on one GPU: BN statistics over 8 chunks of the batch (32 images each)
 
@@ -51,3 +53,9 @@ def feature_encoder(backbone: dict) -> nn.Module:
     missing, unexpected = m.load_state_dict(backbone, strict=False)
     assert not unexpected and all(k.startswith("fc.") for k in missing)
     return m
+
+
+def random_init(arch: str = "resnet18", seed: int = 17) -> dict:
+    """The random initialisation (E0) every run starts from: seeded torchvision weights, without the head."""
+    torch.manual_seed(derive_seed(seed, "init"))
+    return {k: v for k, v in ARCHS[arch](weights=None).state_dict().items() if not k.startswith("fc.")}

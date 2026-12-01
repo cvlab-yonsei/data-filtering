@@ -22,3 +22,17 @@ Any folder of web-crawled images (we used CC3M). Duplicates and images overlappi
 ```bash
 python build_pool.py --root /dataset/CC3M --pattern "images/*.jpg" --protect food101 pets
 ```
+
+### Scratch baseline
+Fine-tune from a random initialisation (no pretraining) and evaluate on the test split.
+```bash
+python finetune.py --target food101 --init random --out work/finetune/resnet18/food101/L1_40/scratch.pt
+python eval.py --target food101 --out results/food101_scratch.json finetune=work/finetune/resnet18/food101/L1_40/scratch.pt
+```
+
+## Results
+Test top-1 (%), ResNet-18, up to 40 labelled images per class, multiscale evaluation, seed 17.
+
+| Method | Food-101 | Pets | CUB-200 | Flowers-102 | Caltech-256 |
+|---|---|---|---|---|---|
+| Scratch | 24.61 | 39.06 | 50.71 | 48.77 | 39.86 |
