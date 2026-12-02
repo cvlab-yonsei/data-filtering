@@ -45,3 +45,23 @@ whichever has the higher development accuracy.
 | CBF (74K) | 54.42 | 74.27 | 66.72 | 86.32 | 65.04 |
 | RCB (74K) | 57.85 | 75.42 | 68.12 | 87.90 | 60.64 |
 | **Ours** (chosen filter, 74K) | **57.85** | **75.42** | **68.12** | **87.90** | **65.04** |
+
+### Fewer labelled images
+The same chain with 10 labelled images per class (`--rung 10`). The filtered lists and pretrained encoders of the
+40-image setting are reused; only fine-tuning and self-training change.
+```bash
+python finetune.py --target pets --init weights/pets_RCB.pt --rung 10 --out work/pets_RCB_10.pt
+python selftrain.py --target pets --rung 10 --teacher work/pets_RCB_10.pt --encoder weights/pets_RCB.pt \
+    --pool data/pets/selection/RCB_141726.json --out work/pets_RCB_10_st.pt
+```
+
+Pets, test top-1 (%), ResNet-18.
+
+| Pretraining data | 10 per class | 40 per class |
+|---|---|---|
+| None (scratch) | 11.39 | 39.06 |
+| All web images (2.19M) | 38.35 | 71.46 |
+| Random web images (74K) | 37.31 | 72.14 |
+| CBF (74K) | 46.82 | 74.27 |
+| RCB (74K) | 49.63 | 75.42 |
+| **Ours** (chosen filter, 74K) | **49.63** | **75.42** |
