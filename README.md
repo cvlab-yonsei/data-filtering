@@ -46,8 +46,8 @@ whichever has the higher development accuracy.
 | RCB (74K) | 57.85 | 75.42 | 68.12 | 87.90 | 60.64 |
 | **Ours** (chosen filter, 74K) | **57.85** | **75.42** | **68.12** | **87.90** | **65.04** |
 
-### Number of labelled images (Pets)
-On Pets, the same chain with 10, 20 or 80 labelled images per class (`--rung`). The filtered lists and pretrained encoders of
+### Number of labelled images (Pets, Food-101)
+The same chain with a different number of labelled images per class (`--rung`). The filtered lists and pretrained encoders of
 the 40-image setting are reused; only fine-tuning and self-training change. Splits above 40 need `--max-rung`.
 ```bash
 python prepare_target.py pets --max-rung 80
@@ -66,3 +66,14 @@ Test top-1 (%) on Pets, ResNet-18.
 | CBF (74K) | 46.82 | 64.38 | 74.27 | 82.99 |
 | RCB (74K) | 49.63 | 65.33 | 75.42 | 83.24 |
 | **Ours** (chosen filter, 74K) | **49.63** | **65.33** | **75.42** | **83.24** |
+
+Test top-1 (%) on Food-101, ResNet-18.
+
+| Pretraining data | 10 per class | 40 per class |
+|---|---|---|
+| None (scratch) | 7.84 | 27.40 |
+| All web images (2.19M) | 27.92 | 51.79 |
+| Random web images (74K) | 27.71 | 51.73 |
+| CBF (74K) | 31.52 | 54.42 |
+| RCB (74K) | 36.04 | 57.85 |
+| **Ours** (chosen filter, 74K) | **36.04** | **57.85** |
