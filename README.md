@@ -69,11 +69,11 @@ Test top-1 (%) on Pets, ResNet-18.
 
 Test top-1 (%) on Food-101, ResNet-18.
 
-| Pretraining data | 10 per class | 40 per class |
-|---|---|---|
-| None (scratch) | 7.84 | 27.40 |
-| All web images (2.19M) | 27.92 | 51.79 |
-| Random web images (74K) | 27.71 | 51.73 |
-| CBF (74K) | 31.52 | 54.42 |
-| RCB (74K) | 36.04 | 57.85 |
-| **Ours** (chosen filter, 74K) | **36.04** | **57.85** |
+| Pretraining data | 10 per class | 20 per class | 40 per class |
+|---|---|---|---|
+| None (scratch) | 7.84 | 14.08 | 27.40 |
+| All web images (2.19M) | 27.92 | 40.54 | 51.79 |
+| Random web images (74K) | 27.71 | 39.77 | 51.73 |
+| CBF (74K) | 31.52 | 43.53 | 54.42 |
+| RCB (74K) | 36.04 | 47.54 | 57.85 |
+| **Ours** (chosen filter, 74K) | **36.04** | **47.54** | **57.85** |
