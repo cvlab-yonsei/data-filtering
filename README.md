@@ -87,16 +87,24 @@ python selftrain.py --target pets --labels 10 --teacher work/pets_RCB_10.pt --en
 
 ### Larger models (Flowers-102, Food-101)
 The same filtered lists (scored with ResNet-18) are used to pretrain a larger encoder (`--arch`). Fine-tuning and
-self-training take the architecture from the checkpoint; the scratch baseline uses `--init random --arch resnet34`.
+self-training take the architecture from the checkpoint; the scratch baseline uses `--init random --arch resnet34` (or `resnet50`).
 ```bash
 python train_ssl.py --arch resnet34 --images data/food101/selection/RCB_73937.json --out weights/food101_RCB_r34.pt
 python finetune.py --target food101 --init weights/food101_RCB_r34.pt --out work/food101_RCB_r34.pt
 ```
 
-| Pretraining data | Flowers-102, ResNet-18 | Flowers-102, ResNet-34 | Food-101, ResNet-18 | Food-101, ResNet-34 |
-|---|---|---|---|---|
-| None (scratch) | 48.77 | 49.16 | 27.40 | 24.65 |
-| All web images (2.19M) | 84.21 | 85.66 | 51.79 | 51.75 |
-| Random web images (74K) | 83.62 | 84.16 | 51.73 | 51.09 |
-| CBF (74K) | 86.32 | 87.53 | 54.42 | 54.02 |
-| RCB (74K) | **87.90** | **89.72** | **57.85** | **59.51** |
+| Flowers-102 | ResNet-18 | ResNet-34 | ResNet-50 |
+|---|---|---|---|
+| None (scratch) | 48.77 | 49.16 | 38.22 |
+| All web images (2.19M) | 84.21 | 85.66 | 85.14 |
+| Random web images (74K) | 83.62 | 84.16 | 85.38 |
+| CBF (74K) | 86.32 | 87.53 | 86.57 |
+| RCB (74K) | **87.90** | **89.72** | **90.13** |
+
+| Food-101 | ResNet-18 | ResNet-34 | ResNet-50 |
+|---|---|---|---|
+| None (scratch) | 27.40 | 24.65 | 19.09 |
+| All web images (2.19M) | 51.79 | 51.75 | 53.26 |
+| Random web images (74K) | 51.73 | 51.09 | 53.24 |
+| CBF (74K) | 54.42 | 54.02 | 56.39 |
+| RCB (74K) | **57.85** | **59.51** | **61.29** |
