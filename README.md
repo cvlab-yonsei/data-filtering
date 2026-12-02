@@ -18,7 +18,7 @@ labels and improved by self-training on the selected web images.
    RCB is chosen when coverage >= 0.5 and lift >= 0.15 (similar web images exist for most classes); otherwise CBF.
 
 | | Food-101 | Pets | CUB-200 | Flowers-102 | Caltech-256 |
-|---|---|---|---|---|---|
+|:---|:---:|:---:|:---:|:---:|:---:|
 | Class coverage | 0.674 | 0.808 | 0.630 | 0.593 | 0.309 |
 | Relevance lift | 0.251 | 0.235 | 0.246 | 0.304 | 0.104 |
 | Chosen filter | RCB | RCB | RCB | RCB | CBF |
@@ -60,7 +60,7 @@ Test top-1 (%). Each entry is the fine-tuned or the self-trained model, whicheve
 **Bold**: the chosen filter. Unless stated otherwise: ResNet-18, up to 40 labelled images per class.
 
 | Pretraining data | Food-101 | Pets | CUB-200 | Flowers-102 | Caltech-256 |
-|---|---|---|---|---|---|
+|:---|:---:|:---:|:---:|:---:|:---:|
 | None (scratch) | 27.40 | 39.06 | 50.97 | 48.77 | 42.36 |
 | All web images (2.19M) | 51.79 | 71.46 | 64.38 | 84.21 | 61.54 |
 | Random web images (74K) | 51.73 | 72.14 | 66.62 | 83.62 | 61.39 |
@@ -78,7 +78,7 @@ python selftrain.py --target pets --labels 10 --teacher work/pets_RCB_10.pt --en
 ```
 
 | Pets | 10 per class | 20 per class | 40 per class | 80 per class |
-|---|---|---|---|---|
+|:---|:---:|:---:|:---:|:---:|
 | None (scratch) | 11.39 | 22.05 | 39.06 | 61.57 |
 | All web images (2.19M) | 38.35 | 57.43 | 71.46 | 81.17 |
 | Random web images (74K) | 37.31 | 57.07 | 72.14 | 80.84 |
@@ -86,7 +86,7 @@ python selftrain.py --target pets --labels 10 --teacher work/pets_RCB_10.pt --en
 | RCB (74K) | **49.63** | **65.33** | **75.42** | **83.24** |
 
 | Food-101 | 10 per class | 20 per class | 40 per class | 80 per class | 160 per class | 320 per class | 640 per class |
-|---|---|---|---|---|---|---|---|
+|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | None (scratch) | 7.84 | 14.08 | 27.40 | 39.50 | 58.43 | 72.03 | 80.09 |
 | All web images (2.19M) | 27.92 | 40.54 | 51.79 | 61.24 | 71.37 | 77.78 | 83.10 |
 | Random web images (74K) | 27.71 | 39.77 | 51.73 | 61.17 | 70.41 | 77.29 | 82.82 |
@@ -102,7 +102,7 @@ python finetune.py --target food101 --init weights/food101_RCB_r34.pt --out work
 ```
 
 | Flowers-102 | ResNet-18 | ResNet-34 | ResNet-50 |
-|---|---|---|---|
+|:---|:---:|:---:|:---:|
 | None (scratch) | 48.77 | 49.16 | 38.22 |
 | All web images (2.19M) | 84.21 | 85.66 | 85.14 |
 | Random web images (74K) | 83.62 | 84.16 | 85.38 |
@@ -110,7 +110,7 @@ python finetune.py --target food101 --init weights/food101_RCB_r34.pt --out work
 | RCB (74K) | **87.90** | **89.72** | **90.13** |
 
 | Food-101 | ResNet-18 | ResNet-34 | ResNet-50 |
-|---|---|---|---|
+|:---|:---:|:---:|:---:|
 | None (scratch) | 27.40 | 24.65 | 19.09 |
 | All web images (2.19M) | 51.79 | 51.75 | 53.26 |
 | Random web images (74K) | 51.73 | 51.09 | 53.24 |
