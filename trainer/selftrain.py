@@ -21,7 +21,7 @@ import data_loader.web as web
 from data_loader.target import EvalStream, image, load_split, meta
 from data_loader.transforms import normalise, rrc_box, square_crop_box
 from models import classifier_from_backbone, classifier_from_state
-from models.resnet import random_init
+from models.resnet import arch_of, random_init
 from trainer.finetune import evaluate
 from utils.common import derive_seed, record
 
@@ -82,7 +82,7 @@ def train(target: str, labels_per_class: int, teacher_file: Path, encoder_file: 
                               ft_cfg["label_smoothing"], tuple(cfg["scale"]), ft_cfg["crop"]),
                         batch_size=batch, num_workers=workers, pin_memory=True, drop_last=True, persistent_workers=True, prefetch_factor=4)
     dloader = DataLoader(EvalStream(target, drows, dlabels, ft_cfg["crop"]), batch_size=256, num_workers=3)
-    backbone = random_init() if str(encoder_file) == "random" else torch.load(encoder_file, map_location="cpu")["backbone"]
+    backbone = random_init(arch_of(teacher.state_dict())) if str(encoder_file) == "random" else torch.load(encoder_file, map_location="cpu")["backbone"]
     model = classifier_from_backbone(backbone, n_classes, 17).to(dev).to(memory_format=torch.channels_last).train()
     opt = torch.optim.SGD(model.parameters(), lr=lr, momentum=ft_cfg["momentum"], weight_decay=ft_cfg["weight_decay"])
     scaler = torch.amp.GradScaler("cuda")

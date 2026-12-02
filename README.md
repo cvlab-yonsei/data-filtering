@@ -42,17 +42,16 @@ RCB is chosen when coverage >= 0.5 and lift >= 0.15, i.e. when similar web image
 CBF. The thresholds were set on six datasets and confirmed in advance on three others.
 
 ## Results
-Test top-1 (%), ResNet-18, up to 40 labelled images per class. Each entry is the fine-tuned or the self-trained model,
-whichever has the higher development accuracy.
+Test top-1 (%), ResNet-18, up to 40 labelled images per class. Each entry is the fine-tuned or the self-trained model, whichever
+has the higher development accuracy. **Bold**: the filter chosen by the rule above.
 
 | Pretraining data | Food-101 | Pets | CUB-200 | Flowers-102 | Caltech-256 |
 |---|---|---|---|---|---|
 | None (scratch) | 27.40 | 39.06 | 50.97 | 48.77 | 42.36 |
 | All web images (2.19M) | 51.79 | 71.46 | 64.38 | 84.21 | 61.54 |
 | Random web images (74K) | 51.73 | 72.14 | 66.62 | 83.62 | 61.39 |
-| CBF (74K) | 54.42 | 74.27 | 66.72 | 86.32 | 65.04 |
-| RCB (74K) | 57.85 | 75.42 | 68.12 | 87.90 | 60.64 |
-| **Ours** (chosen filter, 74K) | **57.85** | **75.42** | **68.12** | **87.90** | **65.04** |
+| CBF (74K) | 54.42 | 74.27 | 66.72 | 86.32 | **65.04** |
+| RCB (74K) | **57.85** | **75.42** | **68.12** | **87.90** | 60.64 |
 
 ### Number of labelled images (Pets, Food-101)
 The same chain with a different number of labelled images per class (`--labels`). The filtered lists and pretrained
@@ -64,24 +63,34 @@ python selftrain.py --target pets --labels 10 --teacher work/pets_RCB_10.pt --en
     --pool data/pets/selection/RCB_141726.json --out work/pets_RCB_10_st.pt
 ```
 
-Test top-1 (%) on Pets, ResNet-18.
-
-| Pretraining data | 10 per class | 20 per class | 40 per class | 80 per class |
+| Pets | 10 per class | 20 per class | 40 per class | 80 per class |
 |---|---|---|---|---|
 | None (scratch) | 11.39 | 22.05 | 39.06 | 61.57 |
 | All web images (2.19M) | 38.35 | 57.43 | 71.46 | 81.17 |
 | Random web images (74K) | 37.31 | 57.07 | 72.14 | 80.84 |
 | CBF (74K) | 46.82 | 64.38 | 74.27 | 82.99 |
-| RCB (74K) | 49.63 | 65.33 | 75.42 | 83.24 |
-| **Ours** (chosen filter, 74K) | **49.63** | **65.33** | **75.42** | **83.24** |
+| RCB (74K) | **49.63** | **65.33** | **75.42** | **83.24** |
 
-Test top-1 (%) on Food-101, ResNet-18.
-
-| Pretraining data | 10 per class | 20 per class | 40 per class | 80 per class | 160 per class | 320 per class | 640 per class |
+| Food-101 | 10 per class | 20 per class | 40 per class | 80 per class | 160 per class | 320 per class | 640 per class |
 |---|---|---|---|---|---|---|---|
 | None (scratch) | 7.84 | 14.08 | 27.40 | 39.50 | 58.43 | 72.03 | 80.09 |
 | All web images (2.19M) | 27.92 | 40.54 | 51.79 | 61.24 | 71.37 | 77.78 | 83.10 |
 | Random web images (74K) | 27.71 | 39.77 | 51.73 | 61.17 | 70.41 | 77.29 | 82.82 |
 | CBF (74K) | 31.52 | 43.53 | 54.42 | 64.12 | 71.56 | 78.86 | 83.21 |
-| RCB (74K) | 36.04 | 47.54 | 57.85 | 66.61 | 74.60 | 80.27 | 84.47 |
-| **Ours** (chosen filter, 74K) | **36.04** | **47.54** | **57.85** | **66.61** | **74.60** | **80.27** | **84.47** |
+| RCB (74K) | **36.04** | **47.54** | **57.85** | **66.61** | **74.60** | **80.27** | **84.47** |
+
+### Larger models (Flowers-102, Food-101)
+The same filtered lists (scored with ResNet-18) are used to pretrain a larger encoder (`--arch`). Fine-tuning and
+self-training take the architecture from the checkpoint; the scratch baseline uses `--init random --arch resnet34`.
+```bash
+python train_ssl.py --arch resnet34 --images data/food101/selection/RCB_73937.json --out weights/food101_RCB_r34.pt
+python finetune.py --target food101 --init weights/food101_RCB_r34.pt --out work/food101_RCB_r34.pt
+```
+
+| Pretraining data | Flowers-102, ResNet-18 | Flowers-102, ResNet-34 | Food-101, ResNet-18 | Food-101, ResNet-34 |
+|---|---|---|---|---|
+| None (scratch) | 48.77 | 49.16 | 27.40 | 24.65 |
+| All web images (2.19M) | 84.21 | 85.66 | 51.79 | 51.75 |
+| Random web images (74K) | 83.62 | 84.16 | 51.73 | 51.09 |
+| CBF (74K) | 86.32 | 87.53 | 54.42 | 54.02 |
+| RCB (74K) | **87.90** | **89.72** | **57.85** | **59.51** |

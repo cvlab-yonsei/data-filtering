@@ -56,6 +56,7 @@ def feature_encoder(backbone: dict) -> nn.Module:
 
 
 def random_init(arch: str = "resnet18", seed: int = 17) -> dict:
-    """The random initialisation (E0) every run starts from: seeded torchvision weights, without the head."""
-    torch.manual_seed(derive_seed(seed, "init"))
+    """The random initialisation (E0) every run starts from: seeded torchvision weights, without the head.
+    The seed tag is "init" for ResNet-18 and "e0_<arch>" otherwise (as in the original runs)."""
+    torch.manual_seed(derive_seed(seed, "init" if arch == "resnet18" else f"e0_{arch}"))
     return {k: v for k, v in ARCHS[arch](weights=None).state_dict().items() if not k.startswith("fc.")}
