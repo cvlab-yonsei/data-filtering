@@ -50,7 +50,7 @@ whichever has the higher development accuracy.
 The same chain with a different number of labelled images per class (`--rung`). The filtered lists and pretrained encoders of
 the 40-image setting are reused; only fine-tuning and self-training change. Splits above 40 need `--max-rung`.
 ```bash
-python prepare_target.py pets --max-rung 80     # food101: same
+python prepare_target.py pets --max-rung 80     # food101: --max-rung 160
 python finetune.py --target pets --init weights/pets_RCB.pt --rung 10 --out work/pets_RCB_10.pt
 python selftrain.py --target pets --rung 10 --teacher work/pets_RCB_10.pt --encoder weights/pets_RCB.pt \
     --pool data/pets/selection/RCB_141726.json --out work/pets_RCB_10_st.pt
@@ -69,11 +69,11 @@ Test top-1 (%) on Pets, ResNet-18.
 
 Test top-1 (%) on Food-101, ResNet-18.
 
-| Pretraining data | 10 per class | 20 per class | 40 per class | 80 per class |
-|---|---|---|---|---|
-| None (scratch) | 7.84 | 14.08 | 27.40 | 39.50 |
-| All web images (2.19M) | 27.92 | 40.54 | 51.79 | 61.24 |
-| Random web images (74K) | 27.71 | 39.77 | 51.73 | 61.17 |
-| CBF (74K) | 31.52 | 43.53 | 54.42 | 64.12 |
-| RCB (74K) | 36.04 | 47.54 | 57.85 | 66.61 |
-| **Ours** (chosen filter, 74K) | **36.04** | **47.54** | **57.85** | **66.61** |
+| Pretraining data | 10 per class | 20 per class | 40 per class | 80 per class | 160 per class |
+|---|---|---|---|---|---|
+| None (scratch) | 7.84 | 14.08 | 27.40 | 39.50 | 58.43 |
+| All web images (2.19M) | 27.92 | 40.54 | 51.79 | 61.24 | 71.37 |
+| Random web images (74K) | 27.71 | 39.77 | 51.73 | 61.17 | 70.41 |
+| CBF (74K) | 31.52 | 43.53 | 54.42 | 64.12 | 71.56 |
+| RCB (74K) | 36.04 | 47.54 | 57.85 | 66.61 | 74.60 |
+| **Ours** (chosen filter, 74K) | **36.04** | **47.54** | **57.85** | **66.61** | **74.60** |
