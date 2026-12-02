@@ -93,26 +93,27 @@ python selftrain.py --target pets --labels 10 --teacher work/pets_RCB_10.pt --en
 | CBF (74K) | 31.52 | 43.53 | 54.42 | 64.12 | 71.56 | 78.86 | 83.21 |
 | RCB (74K) | **36.04** | **47.54** | **57.85** | **66.61** | **74.60** | **80.27** | **84.47** |
 
-### Larger models (Flowers-102, Food-101)
-The same filtered lists (scored with ResNet-18) pretrain a larger encoder (`--arch`). Fine-tuning and self-training
-read the architecture from the checkpoint; for the scratch baseline use `--init random --arch resnet34`.
+### Other architectures (Flowers-102, Food-101)
+The same filtered lists (scored with ResNet-18) pretrain another encoder (`--arch`; ViT-S/16 uses MoCo-v3).
+Fine-tuning and self-training read the architecture from the checkpoint; for the scratch baseline use
+`--init random --arch vit_s16`.
 ```bash
-python train_ssl.py --arch resnet34 --images data/food101/selection/RCB_73937.json --out weights/food101_RCB_r34.pt
-python finetune.py --target food101 --init weights/food101_RCB_r34.pt --out work/food101_RCB_r34.pt
+python train_ssl.py --arch vit_s16 --images data/food101/selection/RCB_73937.json --out weights/food101_RCB_vit.pt
+python finetune.py --target food101 --init weights/food101_RCB_vit.pt --out work/food101_RCB_vit.pt
 ```
 
-| Flowers-102 | ResNet-18 | ResNet-34 | ResNet-50 |
-|:---|:---:|:---:|:---:|
-| None (scratch) | 48.77 | 49.16 | 38.22 |
-| All web images (2.19M) | 84.21 | 85.66 | 85.14 |
-| Random web images (74K) | 83.62 | 84.16 | 85.38 |
-| CBF (74K) | 86.32 | 87.53 | 86.57 |
-| RCB (74K) | **87.90** | **89.72** | **90.13** |
+| Flowers-102 | ResNet-18 | ResNet-34 | ResNet-50 | ViT-S/16 |
+|:---|:---:|:---:|:---:|:---:|
+| None (scratch) | 48.77 | 49.16 | 38.22 | 38.38 |
+| All web images (2.19M) | 84.21 | 85.66 | 85.14 | 85.27 |
+| Random web images (74K) | 83.62 | 84.16 | 85.38 | 83.15 |
+| CBF (74K) | 86.32 | 87.53 | 86.57 | 86.83 |
+| RCB (74K) | **87.90** | **89.72** | **90.13** | **88.78** |
 
-| Food-101 | ResNet-18 | ResNet-34 | ResNet-50 |
-|:---|:---:|:---:|:---:|
-| None (scratch) | 27.40 | 24.65 | 19.09 |
-| All web images (2.19M) | 51.79 | 51.75 | 53.26 |
-| Random web images (74K) | 51.73 | 51.09 | 53.24 |
-| CBF (74K) | 54.42 | 54.02 | 56.39 |
-| RCB (74K) | **57.85** | **59.51** | **61.29** |
+| Food-101 | ResNet-18 | ResNet-34 | ResNet-50 | ViT-S/16 |
+|:---|:---:|:---:|:---:|:---:|
+| None (scratch) | 27.40 | 24.65 | 19.09 | 13.20 |
+| All web images (2.19M) | 51.79 | 51.75 | 53.26 | 51.00 |
+| Random web images (74K) | 51.73 | 51.09 | 53.24 | 47.29 |
+| CBF (74K) | 54.42 | 54.02 | 56.39 | 53.08 |
+| RCB (74K) | **57.85** | **59.51** | **61.29** | **58.19** |

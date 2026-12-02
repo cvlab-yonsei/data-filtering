@@ -21,7 +21,8 @@ import data_loader.web as web
 from data_loader.target import EvalStream, image, load_split, meta
 from data_loader.transforms import normalise, rrc_box, square_crop_box
 from models import classifier_from_backbone, classifier_from_state
-from models.resnet import arch_of, random_init
+from models import arch_of, random_init
+from models.vit import is_vit_state, vit_optimizer, warmup_cosine
 from trainer.finetune import evaluate
 from utils.common import derive_seed, record
 
@@ -54,8 +55,9 @@ class Mixed(Dataset):
 
 
 def train(target: str, labels_per_class: int, teacher_file: Path, encoder_file: Path, pool_names: list[str], out_file: Path,
-          lr: float, ema: float, cfg: dict, ft_cfg: dict, workers: int = 5, use_cache: bool = True) -> dict:
-    """cfg: recipe["selftrain"]; ft_cfg: recipe["finetune"]."""
+          lr: float, ema: float, cfg: dict, ft_cfg: dict, vit_hp: dict | None = None, workers: int = 5,
+          use_cache: bool = True) -> dict:
+    """cfg: recipe["selftrain"]; ft_cfg: recipe["finetune"]; vit_hp: layer_decay / weight_decay for ViT."""
     web.USE_CACHE = use_cache
     t0 = time.perf_counter(); dev = torch.device("cuda"); torch.backends.cudnn.benchmark = True
     n_classes = meta(target)["classes"]; k = round(cfg["pseudo_total"] / n_classes)
@@ -84,14 +86,16 @@ def train(target: str, labels_per_class: int, teacher_file: Path, encoder_file: 
     dloader = DataLoader(EvalStream(target, drows, dlabels, ft_cfg["crop"]), batch_size=256, num_workers=3)
     backbone = random_init(arch_of(teacher.state_dict())) if str(encoder_file) == "random" else torch.load(encoder_file, map_location="cpu")["backbone"]
     model = classifier_from_backbone(backbone, n_classes, 17).to(dev).to(memory_format=torch.channels_last).train()
-    opt = torch.optim.SGD(model.parameters(), lr=lr, momentum=ft_cfg["momentum"], weight_decay=ft_cfg["weight_decay"])
+    vit = is_vit_state(backbone)
+    opt = (vit_optimizer(model, lr, vit_hp["weight_decay"], vit_hp["layer_decay"]) if vit else
+           torch.optim.SGD(model.parameters(), lr=lr, momentum=ft_cfg["momentum"], weight_decay=ft_cfg["weight_decay"]))
     scaler = torch.amp.GradScaler("cuda")
     ema_model = copy.deepcopy(model).eval() if ema else None
     mix_rng = np.random.default_rng(derive_seed(17, "selftrain_mixup")); step = 0; curve = []
     for x, y in loader:
-        sc = 0.5 * (1 + math.cos(math.pi * step / total))
+        sc = warmup_cosine(step, total, int(0.05 * total)) if vit else 0.5 * (1 + math.cos(math.pi * step / total))
         for gr in opt.param_groups:
-            gr["lr"] = lr * sc
+            gr["lr"] = lr * sc * gr.get("lr_scale", 1.0)
         x = normalise(x.to(dev, non_blocking=True)); y = y.to(dev, non_blocking=True)
         if cfg["mixup"]:
             lam = float(mix_rng.beta(cfg["mixup"], cfg["mixup"])); perm = torch.randperm(x.shape[0], device=dev)

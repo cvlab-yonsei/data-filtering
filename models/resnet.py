@@ -5,7 +5,6 @@ import torch
 from torch import nn
 from torchvision.models import resnet18, resnet34, resnet50
 
-from utils.common import derive_seed
 
 ARCHS = {"resnet18": resnet18, "resnet34": resnet34, "resnet50": resnet50}
 SPLIT_BN = 8   # MoCo's shuffling-BN stand-in on one GPU: BN statistics over 8 chunks of the batch (32 images each)
@@ -42,21 +41,15 @@ def build_moco_encoder(e0_backbone: dict, arch: str, hidden: int, dim: int) -> n
     return _convert_bn(model)
 
 
-def arch_of(state: dict) -> str:
+def resnet_arch(state: dict) -> str:
     """ResNet depth from a state dict: bottleneck -> 50, three layer1 blocks -> 34, else 18."""
     return "resnet50" if "layer1.0.conv3.weight" in state else "resnet34" if "layer1.2.conv1.weight" in state else "resnet18"
 
 
 def feature_encoder(backbone: dict) -> nn.Module:
     """Backbone with an identity head (pooled features), e.g. the relevance encoder."""
-    m = ARCHS[arch_of(backbone)](weights=None); m.fc = nn.Identity()
+    m = ARCHS[resnet_arch(backbone)](weights=None); m.fc = nn.Identity()
     missing, unexpected = m.load_state_dict(backbone, strict=False)
     assert not unexpected and all(k.startswith("fc.") for k in missing)
     return m
 
-
-def random_init(arch: str = "resnet18", seed: int = 17) -> dict:
-    """The random initialisation (E0) every run starts from: seeded torchvision weights, without the head.
-    The seed tag is "init" for ResNet-18 and "e0_<arch>" otherwise (as in the original runs)."""
-    torch.manual_seed(derive_seed(seed, "init" if arch == "resnet18" else f"e0_{arch}"))
-    return {k: v for k, v in ARCHS[arch](weights=None).state_dict().items() if not k.startswith("fc.")}

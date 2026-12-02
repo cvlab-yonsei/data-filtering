@@ -1,6 +1,6 @@
 """Supervised fine-tuning on the user's labelled images: fixed horizon, final checkpoint kept.
 
-SGD with a cosine schedule, mixed precision, label smoothing.
+ResNet: SGD with a cosine schedule. ViT: AdamW with layer-wise lr decay, warmup then cosine. Mixed precision, label smoothing.
 The development split is evaluated about `eval_points` times (it is used only to choose between the fine-tuned
 and the self-trained model afterwards, never to stop training).
 """
@@ -19,6 +19,7 @@ from torch.utils.data import DataLoader
 from data_loader.target import EvalStream, TrainStream, load_split, meta
 from data_loader.transforms import normalise
 from models import classifier_from_backbone
+from models.vit import vit_optimizer, warmup_cosine
 from utils.common import derive_seed, record
 
 
@@ -34,7 +35,8 @@ def evaluate(model: nn.Module, loader: DataLoader, device) -> float:
 
 def train(target: str, labels_per_class: int, backbone: dict, init_name: str, out_file: Path, hp: dict, cfg: dict, epochs: int,
           seed: int = 17, workers: int = 4) -> dict:
-    """backbone: SSL encoder or random initialisation; hp: lr, scale_min; cfg: recipe["finetune"]."""
+    """backbone: SSL encoder or random initialisation; hp: lr, scale_min (+ layer_decay, weight_decay, warmup_epochs for ViT);
+    cfg: recipe["finetune"]."""
     started = time.perf_counter(); torch.backends.cudnn.benchmark = True; device = torch.device("cuda")
     out_file.parent.mkdir(parents=True, exist_ok=True)
     model = classifier_from_backbone(backbone, meta(target)["classes"], seed).to(device).to(memory_format=torch.channels_last).train()
@@ -48,13 +50,17 @@ def train(target: str, labels_per_class: int, backbone: dict, init_name: str, ou
                         persistent_workers=workers > 0, prefetch_factor=4)
     dev_loader = DataLoader(EvalStream(target, dev_rows, dev_labels, cfg["crop"]), batch_size=256, shuffle=False,
                             num_workers=max(1, workers // 2), pin_memory=True)
-    opt = torch.optim.SGD(model.parameters(), lr=hp["lr"], momentum=cfg["momentum"], weight_decay=cfg["weight_decay"])
+    vit = "layer_decay" in hp
+    if vit:
+        opt = vit_optimizer(model, hp["lr"], hp["weight_decay"], hp["layer_decay"]); warm = hp["warmup_epochs"] * spe
+    else:
+        opt = torch.optim.SGD(model.parameters(), lr=hp["lr"], momentum=cfg["momentum"], weight_decay=cfg["weight_decay"])
     criterion = nn.CrossEntropyLoss(label_smoothing=cfg["label_smoothing"]); scaler = torch.amp.GradScaler("cuda")
     curve, losses, step, epoch = [], np.zeros(total, np.float32), 0, 0
     for raw, y in loader:
-        scale = 0.5 * (1.0 + math.cos(math.pi * step / max(total, 1)))
+        scale = warmup_cosine(step, total, warm) if vit else 0.5 * (1.0 + math.cos(math.pi * step / max(total, 1)))
         for g in opt.param_groups:
-            g["lr"] = hp["lr"] * scale
+            g["lr"] = hp["lr"] * scale * g.get("lr_scale", 1.0)
         with torch.autocast("cuda", dtype=torch.float16):
             loss = criterion(model(normalise(raw.to(device, non_blocking=True))), y.to(device, non_blocking=True))
         opt.zero_grad(set_to_none=True); scaler.scale(loss).backward(); scaler.step(opt); scaler.update()
