@@ -1,45 +1,21 @@
 # User-Data-Aware Web Data Filtering for Self-Supervised Pretraining
 
-We select, from a large pool of web images, only the images related to a user's small labelled dataset and use them
-for self-supervised pretraining. Two filters are provided, and the better one is chosen for each dataset without training:
+From a large pool of web images, we select only the images related to a user's small labelled dataset (tens of images
+per class) and use them for self-supervised pretraining. The pretrained network is then fine-tuned on the user's
+labels and improved by self-training on the selected web images.
 
-* **CBF** (default): the same number of images for every class of the user's dataset.
-* **RCB**: the same, but only among the web images most similar to the user's images.
+## Method
+1. **Quality filter**: drop small, extremely elongated, nearly blank or flat web images.
+2. **Scoring**: for every web image, a classifier trained on the user's labels predicts a class and its confidence,
+   and the *relevance* is the mean cosine similarity to the 10 most similar labelled images.
+3. **Filtering** (73,937 images, about 3% of the pool), with one of two filters:
+   * **CBF** (class-balanced, default): the same number of images per predicted class, by confidence.
+   * **RCB** (relevance-first class-balanced): keep the most relevant images (3x the target size), then CBF within them.
+4. **Choosing the filter, without training**: among the 73,937 most relevant web images,
+   * *class coverage*: how evenly they spread over the user's classes (exp(entropy) / classes; 1 = even);
+   * *relevance lift*: how much more relevant they are than the rest of the pool (median minus pool median).
 
-## Pre-requisites
-* Python 3.10, PyTorch 2.3.1, torchvision 0.18.1
-
-Paths: `configs/paths.json`. Hyper-parameters: `configs/recipe.json`.
-
-## Getting Started
-```bash
-# 1. data
-python prepare_target.py food101
-python build_pool.py --root /dataset/CC3M --pattern "images/*.jpg" --protect food101
-
-# 2. filtering (needs weights/scorer/resnet18/food101.pt and weights/relevance_encoder_resnet18.pt)
-python score_pool.py --features food101
-python build_filter.py food101
-
-# 3. pretraining, fine-tuning, self-training, evaluation
-python train_ssl.py --images data/food101/selection/RCB_73937.json --out weights/food101_RCB.pt
-python finetune.py --target food101 --init weights/food101_RCB.pt --out work/food101_RCB.pt
-python selftrain.py --target food101 --teacher work/food101_RCB.pt --encoder weights/food101_RCB.pt \
-    --pool data/food101/selection/RCB_141726.json --out work/food101_RCB_st.pt
-python eval.py --target food101 --out results/food101_RCB.json --pick finetune=work/food101_RCB.pt selftrain=work/food101_RCB_st.pt
-```
-
-The scorer of a dataset is the same chain run on random web images (`data/web/random_73937.json` for SSL,
-`data/web/random_141726.json` for self-training); the relevance encoder is SSL on random web images with
-`--local-crops 0`.
-
-**Choosing the filter.** `build_filter.py` looks at the 73,937 web images most similar to the user's images and
-writes its choice to `data/<dataset>/selection/selection.json`:
-* *class coverage*: how evenly these images spread over the user's classes (exp(entropy) / classes; 1 = even);
-* *relevance lift*: how much more similar they are than the rest of the pool (median relevance minus pool median).
-
-RCB is chosen when coverage >= 0.5 and lift >= 0.15, i.e. when similar web images exist for most classes; otherwise
-CBF. The thresholds were set on six datasets and confirmed in advance on three others.
+   RCB is chosen when coverage >= 0.5 and lift >= 0.15 (similar web images exist for most classes); otherwise CBF.
 
 | | Food-101 | Pets | CUB-200 | Flowers-102 | Caltech-256 |
 |---|---|---|---|---|---|
@@ -47,9 +23,41 @@ CBF. The thresholds were set on six datasets and confirmed in advance on three o
 | Relevance lift | 0.251 | 0.235 | 0.246 | 0.304 | 0.104 |
 | Chosen filter | RCB | RCB | RCB | RCB | CBF |
 
+## Getting Started
+```bash
+pip install -r requirements.txt
+```
+Paths are set in `configs/paths.json` and hyper-parameters in `configs/recipe.json`.
+
+```bash
+# 1. data: user dataset (cache + splits) and web-image pool (deduplicated, overlaps with the user dataset removed)
+python prepare_target.py food101
+python build_pool.py --root /dataset/CC3M --pattern "images/*.jpg" --protect food101
+
+# 2. scorer and relevance encoder, both from random web images (the scorer is also the "random" baseline)
+python train_ssl.py --images data/web/random_73937.json --out weights/random.pt
+python train_ssl.py --images data/web/random_73937.json --local-crops 0 --out weights/relevance_encoder_resnet18.pt
+python finetune.py --target food101 --init weights/random.pt --out work/food101_random.pt
+python selftrain.py --target food101 --teacher work/food101_random.pt --encoder weights/random.pt \
+    --pool data/web/random_141726.json --out weights/scorer/resnet18/food101.pt
+
+# 3. filtering: score the pool, build CBF / RCB and choose one (data/food101/selection/selection.json)
+python score_pool.py --features food101
+python build_filter.py food101
+
+# 4. pretraining, fine-tuning, self-training, evaluation (with the chosen filter, here RCB)
+python train_ssl.py --images data/food101/selection/RCB_73937.json --out weights/food101_RCB.pt
+python finetune.py --target food101 --init weights/food101_RCB.pt --out work/food101_RCB.pt
+python selftrain.py --target food101 --teacher work/food101_RCB.pt --encoder weights/food101_RCB.pt \
+    --pool data/food101/selection/RCB_141726.json --out work/food101_RCB_st.pt
+python eval.py --target food101 --out results/food101_RCB.json --pick finetune=work/food101_RCB.pt selftrain=work/food101_RCB_st.pt
+```
+Baselines: scratch (`finetune.py --init random`, `selftrain.py --encoder random`) and SSL on all web images
+(`--images data/web/pool.json`).
+
 ## Results
-Test top-1 (%), ResNet-18, up to 40 labelled images per class. Each entry is the fine-tuned or the self-trained model, whichever
-has the higher development accuracy. **Bold**: the filter chosen by the rule above.
+Test top-1 (%). Each entry is the fine-tuned or the self-trained model, whichever has the higher development accuracy.
+**Bold**: the chosen filter. Unless stated otherwise: ResNet-18, up to 40 labelled images per class.
 
 | Pretraining data | Food-101 | Pets | CUB-200 | Flowers-102 | Caltech-256 |
 |---|---|---|---|---|---|
@@ -86,8 +94,8 @@ python selftrain.py --target pets --labels 10 --teacher work/pets_RCB_10.pt --en
 | RCB (74K) | **36.04** | **47.54** | **57.85** | **66.61** | **74.60** | **80.27** | **84.47** |
 
 ### Larger models (Flowers-102, Food-101)
-The same filtered lists (scored with ResNet-18) are used to pretrain a larger encoder (`--arch`). Fine-tuning and
-self-training take the architecture from the checkpoint; the scratch baseline uses `--init random --arch resnet34` (or `resnet50`).
+The same filtered lists (scored with ResNet-18) pretrain a larger encoder (`--arch`). Fine-tuning and self-training
+read the architecture from the checkpoint; for the scratch baseline use `--init random --arch resnet34`.
 ```bash
 python train_ssl.py --arch resnet34 --images data/food101/selection/RCB_73937.json --out weights/food101_RCB_r34.pt
 python finetune.py --target food101 --init weights/food101_RCB_r34.pt --out work/food101_RCB_r34.pt
