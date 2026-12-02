@@ -53,7 +53,7 @@ class Mixed(Dataset):
         return torch.from_numpy(self._rrc(web.decode(self.pnames[j]), rng)), torch.from_numpy(self.psoft[j])
 
 
-def train(target: str, rung: int, teacher_file: Path, encoder_file: Path, pool_names: list[str], out_file: Path,
+def train(target: str, labels_per_class: int, teacher_file: Path, encoder_file: Path, pool_names: list[str], out_file: Path,
           lr: float, ema: float, cfg: dict, ft_cfg: dict, workers: int = 5, use_cache: bool = True) -> dict:
     """cfg: recipe["selftrain"]; ft_cfg: recipe["finetune"]."""
     web.USE_CACHE = use_cache
@@ -73,7 +73,7 @@ def train(target: str, rung: int, teacher_file: Path, encoder_file: Path, pool_n
     keep = np.sort(np.array(keep)); pnames = [pool_names[i] for i in keep]; psoft = probs[keep].astype(np.float32)
     per_class = np.bincount(pred[keep], minlength=n_classes)
 
-    rows, labels = load_split(target, rung); drows, dlabels = load_split(target, "development.json")
+    rows, labels = load_split(target, labels_per_class); drows, dlabels = load_split(target, "development.json")
     n = len(rows) + len(pnames); batch = ft_cfg["batch"]
     g = torch.Generator().manual_seed(derive_seed(17, "selftrain_order"))
     order = np.concatenate([torch.randperm(n, generator=g).numpy() for _ in range(cfg["epochs"])])
@@ -116,7 +116,7 @@ def train(target: str, rung: int, teacher_file: Path, encoder_file: Path, pool_n
         model = ema_model
     out_file.parent.mkdir(parents=True, exist_ok=True)
     torch.save({"model": {k_: v.cpu() for k_, v in model.state_dict().items()}}, out_file)
-    info = {"artifact": "SELFTRAIN", "target": target, "rung": rung, "teacher": str(teacher_file),
+    info = {"artifact": "SELFTRAIN", "target": target, "labels_per_class": labels_per_class, "teacher": str(teacher_file),
             "encoder": str(encoder_file), "pool_images": len(pool_names), "k_per_class": k, "pseudo_images": len(pnames),
             "classes_with_pseudo": int((per_class > 0).sum()), "lr": lr, "ema": ema, "mixup": cfg["mixup"], "epochs": cfg["epochs"],
             "final_dev_top1": final, "curve": curve,

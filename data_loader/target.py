@@ -21,7 +21,7 @@ from utils.common import PATHS, derive_seed
 DATA_DIR = Path(PATHS.get("data_dir", "data"))
 CACHE_DIR = Path(PATHS.get("cache_dir", "cache")) / "targets"
 TARGETS = ("food101", "pets", "cub", "flowers102", "caltech256", "dtd", "eurosat", "aircraft")
-RUNG_NAMES = {10: "L0a", 20: "L0b", 40: "L1", 57: "L2", 80: "L3", 113: "L4", 160: "L5", 226: "L6", 320: "L7", 453: "L8", 640: "L9"}
+LABEL_COUNTS = (10, 20, 40, 80, 160, 320, 640)  # labelled images per class with a split file
 
 
 # --- raw datasets -------------------------------------------------------------------------------------------
@@ -96,12 +96,12 @@ def meta(target: str) -> dict:
     return json.loads((DATA_DIR / target / "splits/META.json").read_text())
 
 
-def split_file(rung: int) -> str:
-    return f"ladder_{RUNG_NAMES[rung]}_{rung}.json"
+def split_file(labels: int) -> str:
+    return f"labelled_{labels}.json"
 
 
 def load_split(target: str, name: str):
-    """(cache rows, class indices) of data/<target>/splits/<name>; `name` may be a rung (int)."""
+    """(cache rows, class indices) of data/<target>/splits/<name>; `name` may be a number of labelled images per class (int)."""
     fname = split_file(name) if isinstance(name, int) else name
     payload = json.loads((DATA_DIR / target / "splits" / fname).read_text())
     return payload["pool_row"], np.asarray(payload["class_index"], dtype=np.int64)

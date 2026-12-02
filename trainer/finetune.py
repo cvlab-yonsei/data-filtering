@@ -32,13 +32,13 @@ def evaluate(model: nn.Module, loader: DataLoader, device) -> float:
     return correct / seen
 
 
-def train(target: str, rung: int, backbone: dict, init_name: str, out_file: Path, hp: dict, cfg: dict, epochs: int,
+def train(target: str, labels_per_class: int, backbone: dict, init_name: str, out_file: Path, hp: dict, cfg: dict, epochs: int,
           seed: int = 17, workers: int = 4) -> dict:
     """backbone: SSL encoder or random initialisation; hp: lr, scale_min; cfg: recipe["finetune"]."""
     started = time.perf_counter(); torch.backends.cudnn.benchmark = True; device = torch.device("cuda")
     out_file.parent.mkdir(parents=True, exist_ok=True)
     model = classifier_from_backbone(backbone, meta(target)["classes"], seed).to(device).to(memory_format=torch.channels_last).train()
-    rows, labels = load_split(target, rung); dev_rows, dev_labels = load_split(target, "development.json")
+    rows, labels = load_split(target, labels_per_class); dev_rows, dev_labels = load_split(target, "development.json")
     batch = cfg["batch"]; eval_every = max(1, epochs // cfg["eval_points"])
     gen = torch.Generator().manual_seed(derive_seed(seed, "finetune_order"))
     order = np.concatenate([torch.randperm(len(rows), generator=gen).numpy() for _ in range(epochs)])
@@ -69,8 +69,8 @@ def train(target: str, rung: int, backbone: dict, init_name: str, out_file: Path
         out_file.with_suffix(".progress.json").write_text(json.dumps(curve[-1]))
     state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
     out_file.parent.mkdir(parents=True, exist_ok=True)
-    torch.save({"model": state, "rung": rung, "seed": seed}, out_file)
-    info = {"artifact": "FINETUNE", "target": target, "rung": rung, "train_images": len(rows), "epochs": epochs, "hp": hp,
+    torch.save({"model": state, "labels_per_class": labels_per_class, "seed": seed}, out_file)
+    info = {"artifact": "FINETUNE", "target": target, "labels_per_class": labels_per_class, "train_images": len(rows), "epochs": epochs, "hp": hp,
             "final_dev_top1": curve[-1]["dev_top1"], "development_curve": curve, "init": init_name,
             "checkpoint": str(out_file),
             "losses_finite": bool(np.isfinite(losses[:step]).all()), "gpu_hours": round((time.perf_counter() - started) / 3600, 5)}

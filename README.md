@@ -33,6 +33,14 @@ The scorer of a dataset is the same chain run on random web images (`data/web/ra
 `data/web/random_141726.json` for self-training); the relevance encoder is SSL on random web images with
 `--local-crops 0`.
 
+**Choosing the filter.** `build_filter.py` looks at the 73,937 web images most similar to the user's images and
+writes its choice to `data/<dataset>/selection/selection.json`:
+* *class coverage*: how evenly these images spread over the user's classes (exp(entropy) / classes; 1 = even);
+* *relevance lift*: how much more similar they are than the rest of the pool (median relevance minus pool median).
+
+RCB is chosen when coverage >= 0.5 and lift >= 0.15, i.e. when similar web images exist for most classes; otherwise
+CBF. The thresholds were set on six datasets and confirmed in advance on three others.
+
 ## Results
 Test top-1 (%), ResNet-18, up to 40 labelled images per class. Each entry is the fine-tuned or the self-trained model,
 whichever has the higher development accuracy.
@@ -47,12 +55,12 @@ whichever has the higher development accuracy.
 | **Ours** (chosen filter, 74K) | **57.85** | **75.42** | **68.12** | **87.90** | **65.04** |
 
 ### Number of labelled images (Pets, Food-101)
-The same chain with a different number of labelled images per class (`--rung`). The filtered lists and pretrained encoders of
-the 40-image setting are reused; only fine-tuning and self-training change. Splits above 40 need `--max-rung`.
+The same chain with a different number of labelled images per class (`--labels`). The filtered lists and pretrained
+encoders of the 40-image setting are reused; only fine-tuning and self-training change.
 ```bash
-python prepare_target.py pets --max-rung 80     # food101: --max-rung 640
-python finetune.py --target pets --init weights/pets_RCB.pt --rung 10 --out work/pets_RCB_10.pt
-python selftrain.py --target pets --rung 10 --teacher work/pets_RCB_10.pt --encoder weights/pets_RCB.pt \
+python prepare_target.py pets --max-labels 80      # splits above 40 per class (Food-101: --max-labels 640)
+python finetune.py --target pets --init weights/pets_RCB.pt --labels 10 --out work/pets_RCB_10.pt
+python selftrain.py --target pets --labels 10 --teacher work/pets_RCB_10.pt --encoder weights/pets_RCB.pt \
     --pool data/pets/selection/RCB_141726.json --out work/pets_RCB_10_st.pt
 ```
 

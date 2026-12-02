@@ -23,13 +23,13 @@ def main():
     ap.add_argument("--target", required=True); ap.add_argument("--teacher", required=True)
     ap.add_argument("--encoder", required=True, help="SSL encoder checkpoint, or 'random' for the scratch baseline")
     ap.add_argument("--pool", required=True); ap.add_argument("--out", required=True)
-    ap.add_argument("--rung", type=int, default=40, help="labels per class")
+    ap.add_argument("--labels", type=int, default=40, help="labelled images per class (as for the teacher)")
     ap.add_argument("--workers", type=int, default=5); ap.add_argument("--no-cache", action="store_true")
     a = ap.parse_args()
     scratch = a.encoder == "random"
     lr = RECIPE["finetune"]["resnet_scratch" if scratch else "resnet"]["lr"]
     ema = 0.0 if scratch else RECIPE["selftrain"]["ema"]
-    train(a.target, a.rung, Path(a.teacher), Path(a.encoder), load_list(a.pool), Path(a.out), lr, ema,
+    train(a.target, a.labels, Path(a.teacher), Path(a.encoder), load_list(a.pool), Path(a.out), lr, ema,
           RECIPE["selftrain"], RECIPE["finetune"], a.workers, not a.no_cache)
 
 
