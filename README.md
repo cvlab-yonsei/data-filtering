@@ -41,6 +41,12 @@ writes its choice to `data/<dataset>/selection/selection.json`:
 RCB is chosen when coverage >= 0.5 and lift >= 0.15, i.e. when similar web images exist for most classes; otherwise
 CBF. The thresholds were set on six datasets and confirmed in advance on three others.
 
+| | Food-101 | Pets | CUB-200 | Flowers-102 | Caltech-256 |
+|---|---|---|---|---|---|
+| Class coverage | 0.674 | 0.808 | 0.630 | 0.593 | 0.309 |
+| Relevance lift | 0.251 | 0.235 | 0.246 | 0.304 | 0.104 |
+| Chosen filter | RCB | RCB | RCB | RCB | CBF |
+
 ## Results
 Test top-1 (%), ResNet-18, up to 40 labelled images per class. Each entry is the fine-tuned or the self-trained model, whichever
 has the higher development accuracy. **Bold**: the filter chosen by the rule above.
