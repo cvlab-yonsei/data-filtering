@@ -6,7 +6,8 @@ __pycache__/
 cache/
 work/
 datasets/
-weights/**/*.pt
+weights/
+results/
 *.progress.json
 
 # generated data (splits from prepare_target.py, filter outputs); see README
