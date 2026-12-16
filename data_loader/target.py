@@ -21,6 +21,7 @@ from utils.common import PATHS, derive_seed
 DATA_DIR = Path(PATHS.get("data_dir", "data"))
 CACHE_DIR = Path(PATHS.get("cache_dir", "cache")) / "targets"
 TARGETS = ("food101", "pets", "cub", "flowers102", "caltech256", "dtd", "eurosat", "aircraft")
+NEW_HF = {"resisc45": 45, "stanford_cars": 196, "sun397": 397, "gtsrb": 43, "stl10": 10, "cifar100": 100, "caltech101": 102, "mini_imagenet": 100, "animals10": 10, "intel_scene": 6, "office_home": 65}   # Hugging Face parquet (tanganke/*)
 LABEL_COUNTS = (10, 20, 40, 80, 160, 320, 640)  # labelled images per class with a split file
 
 
@@ -51,6 +52,8 @@ def read_raw(name):
                      "test": _parquet("flowers102/data/test-*.parquet")}
     if name == "aircraft":
         return 100, {"train": _parquet("aircraft_train/data/train-*.parquet"), "val": None, "test": _parquet("aircraft_test/data/test-*.parquet")}
+    if name in NEW_HF:
+        return NEW_HF[name], {"train": _parquet(f"{name}/data/train-*.parquet"), "val": None, "test": _parquet(f"{name}/data/test-*.parquet")}
     if name == "food101":
         return 101, {"train": _parquet("food101/data/train-*.parquet"), "val": None, "test": _parquet("food101/data/validation-*.parquet")}
     if name == "cub":
