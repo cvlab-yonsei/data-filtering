@@ -1,5 +1,6 @@
 """Quality rule, relevance score, the filters (class-balanced CBF, relevance-first class-balanced RCB, class- and
-exemplar-balanced CEB) and the training-free rule that chooses a filter for each user dataset.
+exemplar-balanced CEB, relevance-first class- and exemplar-balanced RCEB) and the training-free rule that chooses a
+filter for each user dataset.
 
 Inputs, per web image of the pool (in pool order):
   arg, conf   predicted class and max softmax of the user-data scorer   (score_pool.py)
@@ -97,6 +98,22 @@ def relevance_first(rel, arg, conf, quality, n_classes: int, size: int, factor: 
     cand = ranked[: factor * size]; q = quotas(size, n_classes); rows = []
     for c in range(n_classes):
         cc = cand[arg[cand] == c]; rows += cc[np.argsort(-conf[cc], kind="stable")][: q[c]].tolist()
+    rows = np.array(sorted(set(rows)), np.int64)
+    if len(rows) < size:
+        rest = cand[~np.isin(cand, rows)]; rows = np.concatenate([rows, rest[: size - len(rows)]])
+    return np.sort(rows[:size])
+
+
+def relevance_exemplar_balanced(rel, arg, conf, quality, owner, user_labels, n_classes: int, size: int,
+                                factor: int = 3) -> np.ndarray:
+    """RCEB: RCB's candidates (the top factor x size quality-passing images by relevance) and per-class quotas, each
+    quota spread over the class's labelled images as in CEB (round robin, by confidence). The remainder is filled by
+    relevance among the candidates, as in RCB."""
+    ranked = np.flatnonzero(quality); ranked = ranked[np.argsort(-rel[ranked], kind="stable")]
+    cand = ranked[: factor * size]; q = quotas(size, n_classes); user_labels = np.asarray(user_labels); rows = []
+    for c in range(n_classes):
+        cc = cand[arg[cand] == c]; cc = cc[np.argsort(-conf[cc], kind="stable")]
+        rows += _round_robin(cc, owner, np.flatnonzero(user_labels == c), q[c])
     rows = np.array(sorted(set(rows)), np.int64)
     if len(rows) < size:
         rest = cand[~np.isin(cand, rows)]; rows = np.concatenate([rows, rest[: size - len(rows)]])
