@@ -1,11 +1,12 @@
-"""Quality rule, relevance score, the two filters (class-balanced CBF, relevance-first class-balanced RCB) and the
-training-free rule that chooses between them for each user dataset.
+"""Quality rule, relevance score, the filters (class-balanced CBF, relevance-first class-balanced RCB, class- and
+exemplar-balanced CEB) and the training-free rule that chooses a filter for each user dataset.
 
 Inputs, per web image of the pool (in pool order):
   arg, conf   predicted class and max softmax of the user-data scorer   (score_pool.py)
   stats       [min side, aspect, colour count, flat share]              (score_pool.py)
   rel         relevance: mean of the top-k cosine similarities to the user's labelled images in the relevance
               encoder's feature space                                    (relevance())
+  owner       index of the most similar labelled image of the predicted class   (exemplar_owner())
 """
 from __future__ import annotations
 
@@ -41,6 +42,47 @@ def class_balanced(arg, conf, quality, n_classes: int, size: int) -> np.ndarray:
     q = quotas(size, n_classes); rows = []
     for c in range(n_classes):
         cand = np.flatnonzero((arg == c) & quality); rows += cand[np.argsort(-conf[cand], kind="stable")][: q[c]].tolist()
+    rows = np.unique(np.array(rows, np.int64))
+    if len(rows) < size:
+        free = np.flatnonzero(quality); free = free[~np.isin(free, rows)]
+        rows = np.concatenate([rows, free[np.argsort(-conf[free], kind="stable")][: size - len(rows)]])
+    return np.sort(rows[:size])
+
+
+@torch.no_grad()
+def exemplar_owner(pool_features: np.ndarray, user_features: torch.Tensor, user_labels, arg, rows,
+                   chunk: int = 50_000) -> np.ndarray:
+    """For each web image in `rows`: the index of its most similar labelled image among those of its predicted class
+    (cosine in the relevance encoder's feature space); -1 for the other web images."""
+    own = np.full(len(arg), -1, np.int64); u = user_features.half()
+    lab = torch.as_tensor(np.asarray(user_labels), device=u.device); rows = np.sort(np.asarray(rows))
+    for s in range(0, len(rows), chunk):
+        b = rows[s:s + chunk]; sim = (torch.from_numpy(np.asarray(pool_features[b])).half().to(u.device) @ u.T).float()
+        sim[lab[None, :] != torch.as_tensor(arg[b], device=u.device)[:, None]] = -9
+        own[b] = sim.argmax(1).cpu().numpy()
+    return own
+
+
+def _round_robin(cand, owner, exemplars, quota: int) -> list:
+    """Take up to `quota` images from `cand` (already in preference order), one per labelled image in turn: each
+    labelled image takes its own images (owner) in that order; labelled images that run out are skipped."""
+    queues = [cand[owner[cand] == e] for e in exemplars]; take = []; depth = 0
+    while len(take) < quota and any(depth < len(qu) for qu in queues):
+        for qu in queues:
+            if depth < len(qu) and len(take) < quota: take.append(int(qu[depth]))
+        depth += 1
+    return take
+
+
+def class_exemplar_balanced(arg, conf, quality, owner, user_labels, n_classes: int, size: int) -> np.ndarray:
+    """CEB: CBF's equal per-class quotas from the whole quality-passing pool, but each quota is spread over the
+    class's labelled images (round robin; every labelled image takes its own web images by confidence) instead of
+    going to the most confident images, which crowd around a few labelled images. Any shortfall is filled with the
+    most confident remaining quality-passing images, as in CBF."""
+    q = quotas(size, n_classes); user_labels = np.asarray(user_labels); rows = []
+    for c in range(n_classes):
+        cand = np.flatnonzero((arg == c) & quality); cand = cand[np.argsort(-conf[cand], kind="stable")]
+        rows += _round_robin(cand, owner, np.flatnonzero(user_labels == c), q[c])
     rows = np.unique(np.array(rows, np.int64))
     if len(rows) < size:
         free = np.flatnonzero(quality); free = free[~np.isin(free, rows)]
