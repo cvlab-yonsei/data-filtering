@@ -62,17 +62,28 @@ Baselines: scratch (`finetune.py --init random`, `selftrain.py --encoder random`
 
 ## Results
 Test top-1 (%). Each entry is the fine-tuned or the self-trained model, whichever has the higher development accuracy.
-**Bold**: the chosen filter. Unless stated otherwise: ResNet-18, up to 40 labelled images per class.
+**Bold**: the filter chosen by the rule. Unless stated otherwise: ResNet-18, up to 40 labelled images per class.
 
-| Pretraining data | Food-101 | Pets | CUB-200 | Flowers-102 | Caltech-256 |
-|:---|:---:|:---:|:---:|:---:|:---:|
-| None (scratch) | 27.40 | 39.06 | 50.97 | 48.77 | 42.36 |
-| All web images (2.19M) | 51.79 | 71.46 | 64.38 | 84.21 | 61.54 |
-| Random web images (74K) | 51.73 | 72.14 | 66.62 | 83.62 | 61.39 |
-| CBF (74K) | 54.42 | 74.27 | 66.72 | 86.32 | **65.04** |
-| RCB (74K) | **57.85** | **75.42** | **68.12** | **87.90** | 60.64 |
+| Pretraining data | Intel-Scene | CIFAR-100 | Food-101 | Pets | Flowers-102 | STL-10 |
+|:---|:---:|:---:|:---:|:---:|:---:|:---:|
+| None (scratch) | 62.53 | 34.11 | 27.40 | 39.06 | 48.77 | 37.90 |
+| All web images (2.19M) | 87.90 | 50.71 | 51.79 | 71.46 | 84.21 | 69.67 |
+| Random web images (74K) | 86.13 | 49.29 | 51.73 | 72.14 | 83.62 | 68.84 |
+| RCB (74K) | **89.03** | **54.86** | 57.85 | 75.42 | 87.90 | 73.55 |
+| RCEB (74K) | 88.73 | 53.27 | **58.51** | **78.00** | **88.10** | **74.71** |
+| CEB (74K) | 86.60 | 53.38 | 55.31 | 77.79 | 86.94 | 73.49 |
+
+| Pretraining data | EuroSAT | Caltech-256 | Caltech-101 | Aircraft | GTSRB | RESISC45 |
+|:---|:---:|:---:|:---:|:---:|:---:|:---:|
+| None (scratch) | 78.44 | 42.36 | 63.86 | 45.45 | 86.63 | 66.67 |
+| All web images (2.19M) | 91.14 | 61.54 | 75.59 | 68.59 | 93.60 | 81.84 |
+| Random web images (74K) | 90.08 | 61.39 | 75.44 | 67.72 | 94.05 | 81.90 |
+| RCB (74K) | 91.06 | 60.64 | 76.73 | 67.42 | 93.49 | 82.27 |
+| RCEB (74K) | **91.70** | 61.13 | 75.77 | 66.22 | 93.86 | 81.59 |
+| CEB (74K) | 90.34 | **66.07** | **78.71** | **68.86** | **94.28** | **82.57** |
 
 ### Number of labelled images (Pets, Food-101)
+Only the earlier two filters (CBF, RCB) were run here; **bold** marks the better of the two.
 The same chain with a different number of labelled images per class (`--labels`). The filtered lists and pretrained
 encoders of the 40-image setting are reused; only fine-tuning and self-training change.
 ```bash
@@ -99,6 +110,7 @@ python selftrain.py --target pets --labels 10 --teacher work/pets_RCB_10.pt --en
 | RCB (74K) | **36.04** | **47.54** | **57.85** | **66.61** | **74.60** | **80.27** | **84.47** |
 
 ### Other architectures (Flowers-102, Food-101)
+Only the earlier two filters (CBF, RCB) were run here; **bold** marks the better of the two.
 The same filtered lists (scored with ResNet-18) pretrain another encoder (`--arch`; ViT-S/16 uses MoCo-v3).
 Fine-tuning and self-training read the architecture from the checkpoint; for the scratch baseline use
 `--init random --arch vit_s16`.
