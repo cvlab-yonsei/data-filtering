@@ -25,5 +25,5 @@
         "size": 73937, "selftrain_pool_size": 141726, "relevance_topk": 10, "rcb_candidate_factor": 3,
         "quality": {"min_side": 160, "max_aspect": 2.5, "colour_percentile": 5, "flat_percentile": 95}
     },
-    "selection_rule": {"class_coverage_min": 0.5, "relevance_lift_min": 0.15}
+    "selection_rule": {"rcb_relevance_lift_min": 0.31, "class_coverage_min": 0.5, "relevance_lift_min": 0.15}
 }

@@ -131,7 +131,10 @@ def selection_statistics(rel, arg, n_classes: int, size: int) -> dict:
 
 
 def choose_filter(stats: dict, rule: dict) -> str:
-    """RCB when the web images similar to the user's data are spread over the classes and clearly more similar than
-    the rest of the pool; otherwise the default, CBF."""
+    """RCB when the web images similar to the user's data are far more similar than the rest of the pool (close matches
+    are plentiful, so confidence order inside the relevance candidates is enough); RCEB when they are spread over the
+    classes and clearly more similar; otherwise CEB."""
+    if stats["relevance_lift"] >= rule["rcb_relevance_lift_min"]:
+        return "RCB"
     ok = stats["class_coverage"] >= rule["class_coverage_min"] and stats["relevance_lift"] >= rule["relevance_lift_min"]
-    return "RCB" if ok else "CBF"
+    return "RCEB" if ok else "CEB"
