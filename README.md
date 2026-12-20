@@ -8,20 +8,25 @@ labels and improved by self-training on the selected web images.
 1. **Quality filter**: drop small, extremely elongated, nearly blank or flat web images.
 2. **Scoring**: for every web image, a classifier trained on the user's labels predicts a class and its confidence,
    and the *relevance* is the mean cosine similarity to the 10 most similar labelled images.
-3. **Filtering** (73,937 images, about 3% of the pool), with one of two filters:
-   * **CBF** (class-balanced, default): the same number of images per predicted class, by confidence.
-   * **RCB** (relevance-first class-balanced): keep the most relevant images (3x the target size), then CBF within them.
+3. **Filtering** (73,937 images, about 3% of the pool), with one of three filters:
+   * **CEB** (class- and exemplar-balanced): the same number of images per predicted class; within a class the images
+     are spread over the user's labelled images (each web image belongs to its most similar labelled image, and the
+     labelled images take their images in turn, by confidence).
+   * **RCEB** (relevance-first CEB): keep the most relevant images (3x the target size), then CEB within them.
+   * **RCB** (relevance-first class-balanced): keep the most relevant images (3x the target size), then the same number
+     of images per predicted class within them, by confidence.
 4. **Choosing the filter, without training**: among the 73,937 most relevant web images,
    * *class coverage*: how evenly they spread over the user's classes (exp(entropy) / classes; 1 = even);
    * *relevance lift*: how much more relevant they are than the rest of the pool (median minus pool median).
 
-   RCB is chosen when coverage >= 0.5 and lift >= 0.15 (similar web images exist for most classes); otherwise CBF.
+   RCB is chosen when lift >= 0.31 (very similar web images are plentiful); otherwise RCEB when coverage >= 0.5 and
+   lift >= 0.15 (similar web images exist for most classes); otherwise CEB.
 
-| | Food-101 | Pets | CUB-200 | Flowers-102 | Caltech-256 |
-|:---|:---:|:---:|:---:|:---:|:---:|
-| Class coverage | 0.674 | 0.808 | 0.630 | 0.593 | 0.309 |
-| Relevance lift | 0.251 | 0.235 | 0.246 | 0.304 | 0.104 |
-| Chosen filter | RCB | RCB | RCB | RCB | CBF |
+| | Intel-Scene | CIFAR-100 | Food-101 | Pets | Flowers-102 | STL-10 | EuroSAT | Caltech-256 | Caltech-101 | Aircraft | GTSRB | RESISC45 |
+|:---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| Class coverage | 0.884 | 0.563 | 0.674 | 0.808 | 0.593 | 0.861 | 0.709 | 0.309 | 0.414 | 0.325 | 0.393 | 0.405 |
+| Relevance lift | 0.358 | 0.313 | 0.251 | 0.235 | 0.304 | 0.225 | 0.244 | 0.104 | 0.147 | 0.259 | 0.210 | 0.253 |
+| Chosen filter | RCB | RCB | RCEB | RCEB | RCEB | RCEB | RCEB | CEB | CEB | CEB | CEB | CEB |
 
 ## Getting Started
 ```bash
@@ -41,16 +46,16 @@ python finetune.py --target food101 --init weights/random.pt --out work/food101_
 python selftrain.py --target food101 --teacher work/food101_random.pt --encoder weights/random.pt \
     --pool data/web/random_141726.json --out weights/scorer/resnet18/food101.pt
 
-# 3. filtering: score the pool, build CBF / RCB and choose one (data/food101/selection/selection.json)
+# 3. filtering: score the pool, build every filter and choose one (data/food101/selection/selection.json)
 python score_pool.py --features food101
 python build_filter.py food101
 
-# 4. pretraining, fine-tuning, self-training, evaluation (with the chosen filter, here RCB)
-python train_ssl.py --images data/food101/selection/RCB_73937.json --out weights/food101_RCB.pt
-python finetune.py --target food101 --init weights/food101_RCB.pt --out work/food101_RCB.pt
-python selftrain.py --target food101 --teacher work/food101_RCB.pt --encoder weights/food101_RCB.pt \
-    --pool data/food101/selection/RCB_141726.json --out work/food101_RCB_st.pt
-python eval.py --target food101 --out results/food101_RCB.json --pick finetune=work/food101_RCB.pt selftrain=work/food101_RCB_st.pt
+# 4. pretraining, fine-tuning, self-training, evaluation (with the chosen filter, here RCEB)
+python train_ssl.py --images data/food101/selection/RCEB_73937.json --out weights/food101_RCEB.pt
+python finetune.py --target food101 --init weights/food101_RCEB.pt --out work/food101_RCEB.pt
+python selftrain.py --target food101 --teacher work/food101_RCEB.pt --encoder weights/food101_RCEB.pt \
+    --pool data/food101/selection/RCEB_141726.json --out work/food101_RCEB_st.pt
+python eval.py --target food101 --out results/food101_RCEB.json --pick finetune=work/food101_RCEB.pt selftrain=work/food101_RCEB_st.pt
 ```
 Baselines: scratch (`finetune.py --init random`, `selftrain.py --encoder random`) and SSL on all web images
 (`--images data/web/pool.json`).
